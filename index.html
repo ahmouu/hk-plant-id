@@ -1,0 +1,3342 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>柴娃娃 · 草木識 — 香港植物辨認軟件與特徵圖鑑</title>
+  <!-- GitHub Pages / 手機加至主畫面設定與內嵌 SVG Favicon（避免 404） -->
+  <meta name="theme-color" content="#1E4D3B">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="草木識">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231E4D3B'/%3E%3Cpath d='M32 52c-2-6-3-11-3-16M29 36c-9 0-14-7-12-15 2-7 11-6 15 0 4-6 13-7 15 0 2 8-3 15-12 15M32 21v15' fill='none' stroke='%23F7F5F0' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+  <!-- 載入 Google Fonts：繁體中文襯線體、黑體及拉丁學名襯線體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,400;1,600&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- 載入 Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            linen: '#F7F5F0',
+            parchment: '#EFECE4',
+            pine: {
+              50: '#F0F7F4',
+              100: '#D9EAE2',
+              200: '#B5D6C7',
+              500: '#2E6A52',
+              600: '#235542',
+              700: '#1E4D3B',
+              800: '#173B2D',
+              900: '#112920'
+            },
+            herbarium: {
+              bg: '#111815',
+              card: '#19231F',
+              border: '#2A3832'
+            },
+            ochre: '#B8863B',
+            terracotta: '#B54A3A'
+          },
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
+            serif: ['"Noto Serif TC"', 'serif'],
+            latin: ['"Cormorant Garamond"', 'Georgia', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- 自訂精緻樣式與微動畫 -->
+  <style>
+    html {
+      scroll-behavior: smooth;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-image: radial-gradient(rgba(30, 77, 59, 0.055) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .dark body {
+      background-image: radial-gradient(rgba(181, 214, 199, 0.045) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* 拍攝辨識時的掃描光束動畫 */
+    @keyframes scanBeam {
+      0% { transform: translateY(0%); opacity: 0.2; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translateY(340px); opacity: 0.2; }
+    }
+    .scan-beam {
+      animation: scanBeam 2.2s ease-in-out infinite;
+    }
+
+    /* 柔和進場動畫 */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* AI 參考圖載入骨架微光 */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .shimmer-bg {
+      background: linear-gradient(90deg, rgba(30,77,59,0.06) 25%, rgba(30,77,59,0.14) 50%, rgba(30,77,59,0.06) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.8s infinite;
+    }
+    .dark .shimmer-bg {
+      background: linear-gradient(90deg, rgba(181,214,199,0.05) 25%, rgba(181,214,199,0.12) 50%, rgba(181,214,199,0.05) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.8s infinite;
+    }
+
+    /* 隱藏橫向捲軸但保持滑動 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 防止移動端過度留白或橫向溢位 */
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-linen dark:bg-herbarium-bg text-stone-800 dark:text-stone-100 min-h-screen font-sans transition-colors duration-300 overflow-x-hidden">
+
+  <!-- 頂部導航列（毛玻璃效果，支援深淺色切換） -->
+  <header class="sticky top-0 z-40 backdrop-blur-md bg-linen/85 dark:bg-herbarium-bg/85 border-b border-stone-200/80 dark:border-herbarium-border transition-colors">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- 品牌識別 -->
+      <button onclick="switchTab('identify')" class="flex items-center gap-3 text-left group focus:outline-none">
+        <div class="w-10 h-10 rounded-2xl bg-pine-700 text-linen flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <!-- 原創葉脈與紫荊瓣標誌 SVG -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21c-1-3-1.5-5.5-1.5-8"/>
+            <path d="M10.5 13C6.5 13 4 9.8 5.2 6.2 6.3 3 10.2 3.2 12 6c1.8-2.8 5.7-3 6.8.2C20 9.8 17.5 13 13.5 13"/>
+            <path d="M12 6v7"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-serif text-lg sm:text-xl font-bold tracking-tight text-pine-800 dark:text-pine-100 leading-none">
+            柴娃娃 · 草木識
+          </h1>
+          <p class="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 mt-0.5 leading-none">
+            香港植物拍攝辨認與特徵圖鑑
+          </p>
+        </div>
+      </button>
+
+      <!-- 桌面版分頁選單 -->
+      <nav class="hidden md:flex items-center bg-parchment/90 dark:bg-herbarium-card p-1 rounded-2xl border border-stone-200/80 dark:border-herbarium-border">
+        <button data-tab="identify" onclick="switchTab('identify')" class="nav-tab-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          拍照辨識
+        </button>
+        <button data-tab="guide" onclick="switchTab('guide')" class="nav-tab-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          特徵檢索圖鑑
+        </button>
+        <button data-tab="log" onclick="switchTab('log')" class="nav-tab-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          觀察日誌
+          <span id="log-count-desktop" class="px-1.5 py-0.5 text-[11px] rounded-full bg-pine-700 text-white hidden">0</span>
+        </button>
+      </nav>
+
+      <!-- 右側工具鈕 -->
+      <div class="flex items-center gap-2">
+        <button id="settings-btn" onclick="openSettingsModal()" title="設定 Gemini API Key（GitHub Pages 必填）" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/80 dark:bg-herbarium-card border border-stone-200 dark:border-herbarium-border text-stone-700 dark:text-stone-200 hover:text-pine-700 dark:hover:text-pine-200 transition-colors flex items-center gap-1.5 text-xs font-medium">
+          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span id="api-status-label" class="hidden sm:inline">未設金鑰</span>
+        </button>
+        <button onclick="openAboutModal()" title="資料來源與使用守則" class="p-2.5 rounded-xl bg-white/80 dark:bg-herbarium-card border border-stone-200 dark:border-herbarium-border text-stone-600 dark:text-stone-300 hover:text-pine-700 dark:hover:text-pine-200 transition-colors">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        </button>
+        <button id="theme-toggle-btn" onclick="toggleTheme()" title="切換深色／淺色模式" class="p-2.5 rounded-xl bg-white/80 dark:bg-herbarium-card border border-stone-200 dark:border-herbarium-border text-stone-600 dark:text-stone-300 hover:text-pine-700 dark:hover:text-pine-200 transition-colors">
+          <svg id="icon-moon" class="w-5 h-5 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg id="icon-sun" class="w-5 h-5 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要內容容器 -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-12">
+
+    <!-- ==================== 分頁一：拍照辨識 ==================== -->
+    <section id="view-identify" class="animate-fade-up">
+      <!-- 未設定 API Key 時顯示之輕量提示橫幅 -->
+      <div id="api-key-banner" class="hidden mb-4 p-3.5 sm:p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-2.5 text-xs sm:text-sm text-amber-950 dark:text-amber-100 leading-relaxed">
+          <span class="mt-0.5 shrink-0">🔑</span>
+          <p>
+            圖鑑與 6 款標本示範可<strong>離線免金鑰</strong>體驗。如要啟用 <strong>AI 拍照辨認、生態參考圖生成與聯網問答</strong>，請先設定個人 Gemini API Key（僅保存在你的瀏覽器本機，不會上傳至 GitHub）。
+          </p>
+        </div>
+        <button onclick="openSettingsModal()" class="shrink-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition">
+          立即設定 API Key
+        </button>
+      </div>
+
+      <!-- 簡介橫幅 -->
+      <div class="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-medium text-pine-700 dark:text-pine-200 bg-pine-100/70 dark:bg-pine-900/60 px-2.5 py-1 rounded-full mb-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-pine-600 dark:bg-pine-300"></span>
+            參考「柴娃娃植物網 hkcww.org」與香港植物標本室分類架構
+          </span>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-50">
+            拍攝植物外貌，即時辨識香港物種
+          </h2>
+        </div>
+        <p class="text-xs text-stone-500 dark:text-stone-400 max-w-sm">
+          建議近距離清楚拍攝<strong>花朵、葉脈、葉緣或果實</strong>。如涉及郊野採集，請嚴守《林務規例》，只影勿採。
+        </p>
+      </div>
+
+      <!-- 主工作區：左欄取景／上載，右欄辨識結果與解說 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- 左欄：相機／相片輸入工作室 -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white dark:bg-herbarium-card rounded-3xl border border-stone-200/90 dark:border-herbarium-border shadow-sm overflow-hidden">
+            <!-- 取景器區域 -->
+            <div id="dropzone" class="relative w-full aspect-[4/3] sm:aspect-[4/3] bg-stone-100 dark:bg-[#0D1411] overflow-hidden flex items-center justify-center group transition-colors">
+
+              <!-- 狀態 A：待機提示 -->
+              <div id="stage-idle" class="text-center px-6 py-8 flex flex-col items-center justify-center h-full w-full">
+                <div class="w-16 h-16 rounded-2xl bg-pine-50 dark:bg-pine-900/50 border border-pine-200/70 dark:border-pine-700/50 flex items-center justify-center text-pine-700 dark:text-pine-200 mb-3 group-hover:scale-105 transition-transform">
+                  <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                    <circle cx="12" cy="13" r="3"/>
+                  </svg>
+                </div>
+                <p class="font-medium text-stone-800 dark:text-stone-100 text-sm sm:text-base">
+                  開啟相機拍攝，或拖放／上載植物相片
+                </p>
+                <p class="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                  支援 JPG、PNG、WebP；亦可點選下方香港標本即時體驗
+                </p>
+              </div>
+
+              <!-- 狀態 B：即時相機視訊 -->
+              <div id="stage-camera" class="hidden absolute inset-0 bg-black">
+                <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                <!-- 植物取景對焦框 HUD -->
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center p-8">
+                  <div class="w-full h-full max-w-[260px] max-h-[260px] relative">
+                    <span class="absolute top-0 left-0 w-7 h-7 border-t-2 border-l-2 border-white/90 rounded-tl-xl"></span>
+                    <span class="absolute top-0 right-0 w-7 h-7 border-t-2 border-r-2 border-white/90 rounded-tr-xl"></span>
+                    <span class="absolute bottom-0 left-0 w-7 h-7 border-b-2 border-l-2 border-white/90 rounded-bl-xl"></span>
+                    <span class="absolute bottom-0 right-0 w-7 h-7 border-b-2 border-r-2 border-white/90 rounded-br-xl"></span>
+                    <span class="absolute bottom-2 inset-x-0 text-center text-[11px] font-medium text-white/90 drop-shadow">
+                      將葉片或花朵置於框內並保持對焦清晰
+                    </span>
+                  </div>
+                </div>
+                <!-- 鏡頭頂部控制 -->
+                <div class="absolute top-3 inset-x-3 flex justify-between items-center">
+                  <button onclick="switchCameraFacing()" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-black/70 text-white text-xs backdrop-blur-sm flex items-center gap-1.5 transition">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+                    切換鏡頭
+                  </button>
+                  <button onclick="stopCamera()" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-black/70 text-white text-xs backdrop-blur-sm transition">
+                    關閉相機
+                  </button>
+                </div>
+              </div>
+
+              <!-- 狀態 C：已擷取／已上載預覽 -->
+              <div id="stage-preview" class="hidden absolute inset-0 bg-stone-900">
+                <img id="preview-img" src="" alt="待辨識植物相片" class="w-full h-full object-contain bg-stone-950/90">
+                <!-- 掃描中遮罩與動畫 -->
+                <div id="scanning-overlay" class="hidden absolute inset-0 bg-pine-900/45 backdrop-blur-[2px] flex flex-col items-center justify-center">
+                  <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-emerald-300 to-transparent shadow-[0_0_18px_rgba(110,231,183,0.95)] scan-beam"></div>
+                  <div class="px-4 py-2.5 rounded-2xl bg-black/65 text-white text-sm font-medium flex items-center gap-2.5 border border-white/15">
+                    <svg class="w-4 h-4 animate-spin text-emerald-300" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                    <span id="scanning-text">正在比對香港植物特徵⋯</span>
+                  </div>
+                </div>
+                <!-- 右上清除按鈕 -->
+                <button id="clear-preview-btn" onclick="resetCapture()" title="重新選擇相片" class="absolute top-3 right-3 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm transition">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- 操作按鈕列 -->
+            <div class="p-4 space-y-3">
+              <!-- 相機開啟時顯示快門按鈕 -->
+              <div id="controls-camera" class="hidden">
+                <button onclick="captureSnapshot()" class="w-full py-3.5 px-4 rounded-2xl bg-pine-700 hover:bg-pine-600 active:scale-[0.98] text-white font-semibold shadow-sm flex items-center justify-center gap-2 transition">
+                  <span class="w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/30"></span>
+                  立即拍攝並辨認
+                </button>
+              </div>
+
+              <!-- 預設操作列 -->
+              <div id="controls-default" class="grid grid-cols-2 gap-2.5">
+                <button onclick="startCamera()" class="py-3 px-3 rounded-2xl bg-pine-700 hover:bg-pine-600 active:scale-[0.98] text-white font-medium text-sm shadow-sm flex items-center justify-center gap-2 transition">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  開啟鏡頭拍攝
+                </button>
+                <label class="py-3 px-3 rounded-2xl bg-parchment dark:bg-[#22302A] hover:bg-stone-200/80 dark:hover:bg-[#2B3D35] active:scale-[0.98] text-stone-800 dark:text-stone-100 font-medium text-sm border border-stone-200 dark:border-herbarium-border flex items-center justify-center gap-2 cursor-pointer transition">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  上載植物相片
+                  <input id="file-input" type="file" accept="image/*" class="hidden" onchange="handleFileInput(event)">
+                </label>
+              </div>
+
+              <!-- 手機郊遊輔助：直接喚起系統原生相機（支援微距對焦、HDR 與受限內嵌瀏覽器） -->
+              <label class="w-full py-2 px-3 rounded-xl bg-linen dark:bg-[#131C18] hover:bg-pine-50/70 dark:hover:bg-[#1C2823] text-stone-600 dark:text-stone-300 border border-dashed border-stone-300 dark:border-herbarium-border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition">
+                <svg class="w-3.5 h-3.5 text-pine-700 dark:text-pine-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><circle cx="12" cy="14" r="3"/></svg>
+                手機直開原生相機拍攝（建議微距對焦使用）
+                <input id="native-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileInput(event)">
+              </label>
+
+              <!-- 可摺疊：輔助形態線索（呼應柴娃娃植物網多條件篩選） -->
+              <div class="pt-1 border-t border-stone-100 dark:border-herbarium-border/70">
+                <button onclick="toggleHintsPanel()" class="w-full py-2 flex items-center justify-between text-xs font-medium text-stone-600 dark:text-stone-300 hover:text-pine-700 dark:hover:text-pine-200 transition">
+                  <span class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                    補充形態線索（選填，可提高準確率）
+                  </span>
+                  <svg id="hints-chevron" class="w-4 h-4 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div id="hints-panel" class="hidden pt-2 pb-1 space-y-2.5 text-xs">
+                  <div>
+                    <label class="block text-stone-500 dark:text-stone-400 mb-1">主要拍攝部位</label>
+                    <select id="hint-part" class="w-full rounded-xl bg-linen dark:bg-[#131C18] border border-stone-200 dark:border-herbarium-border px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-pine-500/40">
+                      <option value="">自動判斷</option>
+                      <option value="花朵特寫">花朵特寫</option>
+                      <option value="葉片正面／背面及葉脈">葉片及葉脈</option>
+                      <option value="整株形態">整株形態</option>
+                      <option value="果實或種子">果實／種子／孢子囊群</option>
+                      <option value="樹皮或枝幹">樹皮／枝幹</option>
+                    </select>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-stone-500 dark:text-stone-400 mb-1">生長習性</label>
+                      <select id="hint-habit" class="w-full rounded-xl bg-linen dark:bg-[#131C18] border border-stone-200 dark:border-herbarium-border px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-pine-500/40">
+                        <option value="">不限</option>
+                        <option value="喬木">喬木</option>
+                        <option value="灌木">灌木</option>
+                        <option value="草本">草本</option>
+                        <option value="攀援／藤本">攀援／藤本</option>
+                        <option value="蕨類">蕨類</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-stone-500 dark:text-stone-400 mb-1">發現生境</label>
+                      <select id="hint-habitat" class="w-full rounded-xl bg-linen dark:bg-[#131C18] border border-stone-200 dark:border-herbarium-border px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-pine-500/40">
+                        <option value="">不限</option>
+                        <option value="市區公園／路旁">市區公園／路旁</option>
+                        <option value="風水林／次生林下">林蔭／風水林</option>
+                        <option value="山坡草坡／郊野">山坡草坡／行山徑</option>
+                        <option value="海岸／沙灘／紅樹林">海岸／紅樹林</option>
+                        <option value="濕地／溪澗旁">溪澗／濕地</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 重新辨識按鈕（已有預覽圖時顯示） -->
+              <button id="analyze-btn" onclick="triggerIdentifyCurrentImage()" class="hidden w-full py-3.5 px-4 rounded-2xl bg-pine-700 hover:bg-pine-600 active:scale-[0.98] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                開始 AI 辨認物種
+              </button>
+            </div>
+          </div>
+
+          <!-- 快速測試樣本列 -->
+          <div class="bg-white/80 dark:bg-herbarium-card/80 rounded-3xl border border-stone-200/80 dark:border-herbarium-border p-4">
+            <div class="flex items-center justify-between mb-2.5">
+              <h3 class="text-xs font-semibold text-stone-700 dark:text-stone-200">
+                手邊沒有相片？點選香港標本體驗辨識
+              </h3>
+              <button onclick="switchTab('guide')" class="text-[11px] font-medium text-pine-700 dark:text-pine-300 hover:underline">
+                瀏覽全部 18 種 →
+              </button>
+            </div>
+            <div id="quick-samples-grid" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-3 gap-2">
+              <!-- 由 JS 動態填入 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 右欄：辨識結果與詳細解說 -->
+        <div class="lg:col-span-7">
+          <!-- 待機引導卡片 -->
+          <div id="result-placeholder" class="bg-white/75 dark:bg-herbarium-card/75 rounded-3xl border border-dashed border-stone-300 dark:border-herbarium-border p-8 sm:p-12 text-center">
+            <div class="max-w-md mx-auto">
+              <div class="w-20 h-20 mx-auto mb-4 rounded-3xl bg-pine-50 dark:bg-pine-900/40 flex items-center justify-center text-pine-600 dark:text-pine-300">
+                <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+                  <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+                </svg>
+              </div>
+              <h3 class="font-serif text-xl font-bold text-stone-800 dark:text-stone-100 mb-2">
+                辨認結果與植物解說將會顯示於此
+              </h3>
+              <p class="text-sm text-stone-500 dark:text-stone-400 leading-relaxed mb-6">
+                拍下任何香港常見樹木、野花、灌木或蕨類，系統將列出最吻合物種的<strong>中英文及拉丁學名、科名、花果期、原生／外來屬性、法例保護及毒性提示</strong>，並附上形態插畫或 AI 生成參考相片作對照。
+              </p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                <div class="p-3 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border">
+                  <p class="text-xs font-semibold text-pine-700 dark:text-pine-300 mb-0.5">01. 對焦特徵部位</p>
+                  <p class="text-[11px] text-stone-500 dark:text-stone-400">優先拍攝花序、葉背脈絡及葉柄托葉等關鍵結構。</p>
+                </div>
+                <div class="p-3 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border">
+                  <p class="text-xs font-semibold text-pine-700 dark:text-pine-300 mb-0.5">02. 易混淆種比較</p>
+                  <p class="text-[11px] text-stone-500 dark:text-stone-400">如洋紫荊與羊蹄甲、芒萁與假芒萁，均會提供鑑別要點。</p>
+                </div>
+                <div class="p-3 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border">
+                  <p class="text-xs font-semibold text-pine-700 dark:text-pine-300 mb-0.5">03. 郊野保育提示</p>
+                  <p class="text-[11px] text-stone-500 dark:text-stone-400">自動標註受香港法例第96章保護植物及有毒警示。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 載入中骨架 -->
+          <div id="result-loading" class="hidden bg-white dark:bg-herbarium-card rounded-3xl border border-stone-200 dark:border-herbarium-border p-6 space-y-5">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl shimmer-bg"></div>
+              <div class="flex-1 space-y-2">
+                <div class="h-5 w-1/2 rounded-lg shimmer-bg"></div>
+                <div class="h-3.5 w-1/3 rounded-lg shimmer-bg"></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="h-44 rounded-2xl shimmer-bg"></div>
+              <div class="h-44 rounded-2xl shimmer-bg"></div>
+            </div>
+            <div class="space-y-2.5">
+              <div class="h-4 w-full rounded shimmer-bg"></div>
+              <div class="h-4 w-11/12 rounded shimmer-bg"></div>
+              <div class="h-4 w-4/5 rounded shimmer-bg"></div>
+            </div>
+            <p class="text-xs text-center text-pine-700 dark:text-pine-300 animate-pulse">
+              AI 植物學家正在觀察葉形、花瓣數目與香港物種資料庫比對中，請稍候⋯
+            </p>
+          </div>
+
+          <!-- 辨識錯誤／無法辨識卡片 -->
+          <div id="result-error" class="hidden bg-white dark:bg-herbarium-card rounded-3xl border border-terracotta/30 p-6 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/50 text-terracotta dark:text-red-300 mx-auto flex items-center justify-center">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </div>
+            <h3 id="result-error-title" class="font-serif text-lg font-bold text-stone-800 dark:text-stone-100">未能完成辨識</h3>
+            <p id="result-error-desc" class="text-sm text-stone-500 dark:text-stone-400 max-w-md mx-auto leading-relaxed"></p>
+            <div class="flex flex-wrap justify-center gap-2 pt-2">
+              <button id="result-error-settings-btn" onclick="openSettingsModal()" class="hidden px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium transition">設定 API Key</button>
+              <button onclick="triggerIdentifyCurrentImage()" class="px-4 py-2 rounded-xl bg-pine-700 hover:bg-pine-600 text-white text-sm font-medium transition">重試辨識</button>
+              <button onclick="switchTab('guide')" class="px-4 py-2 rounded-xl bg-parchment dark:bg-[#22302A] text-stone-700 dark:text-stone-200 text-sm font-medium border border-stone-200 dark:border-herbarium-border transition">改用特徵檢索</button>
+            </div>
+          </div>
+
+          <!-- 完整辨識結果面板 -->
+          <div id="result-content" class="hidden space-y-4 animate-fade-up">
+            <!-- 候選物種切換列（有多個可能答案時顯示） -->
+            <div id="candidate-tabs-wrap" class="bg-white/90 dark:bg-herbarium-card rounded-2xl border border-stone-200 dark:border-herbarium-border p-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+              <!-- 由 JS 動態填入 -->
+            </div>
+
+            <!-- 主結果卡片 -->
+            <div class="bg-white dark:bg-herbarium-card rounded-3xl border border-stone-200/90 dark:border-herbarium-border shadow-sm overflow-hidden">
+              <!-- 頂部物種標題與狀態 -->
+              <div class="p-5 sm:p-6 border-b border-stone-100 dark:border-herbarium-border flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2 mb-1">
+                    <span id="res-match-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-pine-100 dark:bg-pine-900/70 text-pine-800 dark:text-pine-100"></span>
+                    <span id="res-origin-badge" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300"></span>
+                    <span id="res-habit-badge" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-parchment dark:bg-[#22302A] text-stone-700 dark:text-stone-200"></span>
+                  </div>
+                  <h3 id="res-cn-name" class="font-serif text-2xl sm:text-3xl font-bold text-stone-900 dark:text-white tracking-tight"></h3>
+                  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+                    <span id="res-sci-name" class="font-latin italic text-lg text-pine-700 dark:text-pine-300 font-semibold"></span>
+                    <span id="res-en-name" class="text-stone-500 dark:text-stone-400"></span>
+                  </div>
+                </div>
+                <!-- 右上操作：複製報告／收藏 -->
+                <div class="flex items-center gap-2 shrink-0">
+                  <button onclick="copyResultSummary()" title="複製植物資料" class="px-3 py-2 rounded-xl bg-linen dark:bg-[#131C18] hover:bg-stone-200/70 dark:hover:bg-[#1E2C26] border border-stone-200 dark:border-herbarium-border text-xs font-medium text-stone-700 dark:text-stone-200 flex items-center gap-1.5 transition">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    複製
+                  </button>
+                  <button id="save-log-btn" onclick="openSaveLogPanel()" class="px-3.5 py-2 rounded-xl bg-pine-700 hover:bg-pine-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                    記入日誌
+                  </button>
+                </div>
+              </div>
+
+              <!-- 警示橫幅（法例保護／毒性警告，按需顯示） -->
+              <div id="res-alerts" class="hidden px-5 sm:px-6 pt-4 space-y-2"></div>
+
+              <!-- 影像對照區：參考圖鑑插畫／AI 參考相片 -->
+              <div class="p-5 sm:p-6 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <!-- 左：你的相片或選取標本 -->
+                  <div class="rounded-2xl border border-stone-200 dark:border-herbarium-border overflow-hidden bg-linen dark:bg-[#121A17]">
+                    <div class="px-3 py-1.5 bg-parchment/80 dark:bg-[#1C2823] border-b border-stone-200/70 dark:border-herbarium-border text-[11px] font-medium text-stone-600 dark:text-stone-300 flex items-center justify-between">
+                      <span>已拍攝／載入影像</span>
+                      <span id="res-source-tag" class="text-pine-700 dark:text-pine-300">待查樣本</span>
+                    </div>
+                    <div id="res-user-photo-wrap" class="aspect-[4/3] w-full flex items-center justify-center bg-stone-950/90 overflow-hidden">
+                      <img id="res-user-photo" src="" alt="拍攝影像" class="w-full h-full object-contain">
+                    </div>
+                  </div>
+
+                  <!-- 右：圖鑑參考圖像（SVG 科學繪圖 或 AI 生成生態寫真） -->
+                  <div class="rounded-2xl border border-stone-200 dark:border-herbarium-border overflow-hidden bg-linen dark:bg-[#121A17] flex flex-col">
+                    <div class="px-3 py-1.5 bg-parchment/80 dark:bg-[#1C2823] border-b border-stone-200/70 dark:border-herbarium-border text-[11px] font-medium text-stone-600 dark:text-stone-300 flex items-center justify-between gap-2">
+                      <span id="res-ref-label">植物參考圖鑑</span>
+                      <button id="gen-ref-img-btn" onclick="generateReferencePhotoForCurrent()" class="text-[11px] font-semibold text-pine-700 dark:text-pine-300 hover:underline flex items-center gap-1">
+                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8h6.1l-4.9 3.6 1.9 5.8L12 14.6l-4.9 3.6 1.9-5.8-4.9-3.6h6.1z"/></svg>
+                        生成生態參考圖
+                      </button>
+                    </div>
+                    <div id="res-ref-media" class="aspect-[4/3] w-full flex items-center justify-center relative overflow-hidden bg-[#F3F0E8] dark:bg-[#16201C]">
+                      <!-- 內容由 JS 動態填入：SVG 標本圖 / 載入動畫 / AI 生成圖片 -->
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 觀察到的相片特徵標籤 -->
+                <div id="res-observed-wrap" class="hidden">
+                  <h4 class="text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-2">系統從相片觀察到的關鍵特徵</h4>
+                  <div id="res-observed-tags" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- 核心資料表格（仿香港植物標本室及柴娃娃植物網欄位） -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div class="p-3 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border">
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400">科名 Family</p>
+                    <p id="res-family" class="text-sm font-semibold text-stone-800 dark:text-stone-100 mt-0.5 leading-snug"></p>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border">
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400">花期 Flowering</p>
+                    <p id="res-flowering" class="text-sm font-semibold text-stone-800 dark:text-stone-100 mt-0.5"></p>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border">
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400">果期 Fruiting</p>
+                    <p id="res-fruiting" class="text-sm font-semibold text-stone-800 dark:text-stone-100 mt-0.5"></p>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border">
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400">法例保護狀況</p>
+                    <p id="res-protection" class="text-sm font-semibold text-stone-800 dark:text-stone-100 mt-0.5 leading-snug"></p>
+                  </div>
+                </div>
+
+                <!-- 詳細植物學解說 -->
+                <div class="space-y-4 pt-1">
+                  <div>
+                    <h4 class="font-serif text-base font-bold text-pine-800 dark:text-pine-200 mb-1.5 flex items-center gap-2">
+                      <span class="w-1.5 h-4 rounded-full bg-pine-600"></span>
+                      形態特徵解說
+                    </h4>
+                    <p id="res-description" class="text-sm text-stone-700 dark:text-stone-300 leading-relaxed"></p>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="p-4 rounded-2xl bg-pine-50/70 dark:bg-pine-900/25 border border-pine-200/60 dark:border-pine-800/60">
+                      <h5 class="text-xs font-bold text-pine-800 dark:text-pine-200 mb-1.5 flex items-center gap-1.5">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        野外辨認與易混淆種分別
+                      </h5>
+                      <p id="res-confusion" class="text-xs sm:text-sm text-stone-700 dark:text-stone-300 leading-relaxed"></p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-parchment/70 dark:bg-[#16201C] border border-stone-200/70 dark:border-herbarium-border">
+                      <h5 class="text-xs font-bold text-stone-800 dark:text-stone-200 mb-1.5 flex items-center gap-1.5">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        香港分佈及生境
+                      </h5>
+                      <p id="res-habitat" class="text-xs sm:text-sm text-stone-700 dark:text-stone-300 leading-relaxed"></p>
+                    </div>
+                  </div>
+
+                  <div id="res-notes-wrap" class="p-4 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border">
+                    <h5 class="text-xs font-bold text-stone-700 dark:text-stone-200 mb-1">生態價值與補充資料</h5>
+                    <p id="res-notes" class="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed"></p>
+                  </div>
+                </div>
+
+                <!-- 外部資料庫查核連結 -->
+                <div class="pt-3 border-t border-stone-100 dark:border-herbarium-border flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs text-stone-500 dark:text-stone-400">查閱更多野外實拍照片及詳細文獻：</span>
+                  <div class="flex flex-wrap gap-2">
+                    <a id="res-hkcww-link" href="https://www.hkcww.org/hkplant/index.php" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-pine-700/10 hover:bg-pine-700/20 text-pine-800 dark:text-pine-200 text-xs font-semibold flex items-center gap-1 transition">
+                      柴娃娃植物網
+                      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    </a>
+                    <a id="res-herbarium-link" href="https://www.herbarium.gov.hk/tc/hk-plant-database/index.html" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-[#22302A] dark:hover:bg-[#2B3D35] text-stone-700 dark:text-stone-200 text-xs font-medium flex items-center gap-1 transition">
+                      香港植物資料庫
+                      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    </a>
+                    <a id="res-img-search-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-[#22302A] dark:hover:bg-[#2B3D35] text-stone-700 dark:text-stone-200 text-xs font-medium flex items-center gap-1 transition">
+                      搜尋實物相片
+                      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    </a>
+                  </div>
+                </div>
+
+                <!-- 記入觀察日誌表單（點擊「記入日誌」後展開） -->
+                <div id="save-log-drawer" class="hidden p-4 rounded-2xl bg-pine-50/90 dark:bg-[#14221C] border border-pine-200 dark:border-pine-800 space-y-3">
+                  <h5 class="text-xs font-bold text-pine-800 dark:text-pine-200">新增香港野外觀察紀錄</h5>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-[11px] text-stone-600 dark:text-stone-300 mb-1">發現地點（可選預設或自填）</label>
+                      <input id="log-location-input" type="text" list="hk-trail-presets" placeholder="例：大帽山、城門水塘、太平山" class="w-full rounded-xl bg-white dark:bg-herbarium-card border border-stone-200 dark:border-herbarium-border px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-pine-500">
+                      <datalist id="hk-trail-presets">
+                        <option value="太平山山頂徑">
+                        <option value="城門水塘菠蘿壩">
+                        <option value="大帽山郊野公園">
+                        <option value="獅子山郊野公園">
+                        <option value="香港濕地公園">
+                        <option value="龍脊行山徑">
+                        <option value="大埔滘自然護理區">
+                        <option value="麥理浩徑第二段">
+                      </datalist>
+                    </div>
+                    <div>
+                      <label class="block text-[11px] text-stone-600 dark:text-stone-300 mb-1">個人備註</label>
+                      <input id="log-note-input" type="text" placeholder="例：正值開花、附近有蜜蜂訪花" class="w-full rounded-xl bg-white dark:bg-herbarium-card border border-stone-200 dark:border-herbarium-border px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-pine-500">
+                    </div>
+                  </div>
+                  <div class="flex justify-end gap-2">
+                    <button onclick="document.getElementById('save-log-drawer').classList.add('hidden')" class="px-3 py-1.5 rounded-xl text-xs text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition">取消</button>
+                    <button onclick="confirmSaveToLog()" class="px-4 py-1.5 rounded-xl bg-pine-700 hover:bg-pine-600 text-white text-xs font-semibold transition">確認儲存</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 延伸問答區：問問香港植物專家（結合 Google 搜尋 Grounding） -->
+            <div class="bg-white dark:bg-herbarium-card rounded-3xl border border-stone-200/90 dark:border-herbarium-border p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="font-serif text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                  <svg class="w-4 h-4 text-pine-700 dark:text-pine-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  延伸查詢：問問香港植物專家
+                </h4>
+                <span class="text-[11px] text-stone-400">可即時聯網搜尋核實</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="askQuickBotanist('香港哪些行山徑或公園最容易見到這種植物？')" class="px-3 py-1.5 rounded-full text-xs bg-linen dark:bg-[#131C18] hover:bg-pine-50 dark:hover:bg-pine-900/40 border border-stone-200 dark:border-herbarium-border text-stone-700 dark:text-stone-200 transition">香港邊度易見到？</button>
+                <button onclick="askQuickBotanist('它和香港哪種近似植物最容易混淆，如何肉眼區分？')" class="px-3 py-1.5 rounded-full text-xs bg-linen dark:bg-[#131C18] hover:bg-pine-50 dark:hover:bg-pine-900/40 border border-stone-200 dark:border-herbarium-border text-stone-700 dark:text-stone-200 transition">如何分辨近似種？</button>
+                <button onclick="askQuickBotanist('這種植物在香港有什麼歷史典故、生態作用或安全注意事項？')" class="px-3 py-1.5 rounded-full text-xs bg-linen dark:bg-[#131C18] hover:bg-pine-50 dark:hover:bg-pine-900/40 border border-stone-200 dark:border-herbarium-border text-stone-700 dark:text-stone-200 transition">生態作用及安全提示</button>
+              </div>
+              <form onsubmit="handleBotanistSubmit(event)" class="flex gap-2">
+                <input id="botanist-input" type="text" placeholder="輸入你想了解的問題…" class="flex-1 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200 dark:border-herbarium-border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pine-500/40">
+                <button id="botanist-send-btn" type="submit" class="px-4 py-2.5 rounded-2xl bg-pine-700 hover:bg-pine-600 text-white text-sm font-medium shrink-0 transition">發問</button>
+              </form>
+              <div id="botanist-answer-box" class="hidden p-4 rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200/80 dark:border-herbarium-border text-sm text-stone-700 dark:text-stone-200 leading-relaxed space-y-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁二：特徵檢索圖鑑 ==================== -->
+    <section id="view-guide" class="hidden animate-fade-up space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-medium text-pine-700 dark:text-pine-200 bg-pine-100/70 dark:bg-pine-900/60 px-2.5 py-1 rounded-full mb-2">
+            仿「柴娃娃植物網」特徵檢索系統
+          </span>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-50">
+            香港常見與代表植物圖鑑
+          </h2>
+        </div>
+        <p id="guide-count-label" class="text-xs font-medium text-stone-500 dark:text-stone-400">
+          顯示 18 / 18 種收錄植物
+        </p>
+      </div>
+
+      <!-- 搜尋及多維度篩選工具列 -->
+      <div class="bg-white dark:bg-herbarium-card rounded-3xl border border-stone-200/90 dark:border-herbarium-border p-4 sm:p-5 space-y-4 shadow-sm">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="guide-search" type="text" oninput="renderGuideGrid()" placeholder="搜尋中文名、英文名、拉丁學名、科名或特徵…" class="w-full rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200 dark:border-herbarium-border pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pine-500/40">
+          </div>
+          <button onclick="resetGuideFilters()" class="px-4 py-2.5 rounded-2xl bg-parchment dark:bg-[#22302A] hover:bg-stone-200/80 dark:hover:bg-[#2B3D35] text-stone-700 dark:text-stone-200 text-xs font-semibold shrink-0 transition">
+            重設所有篩選
+          </button>
+        </div>
+
+        <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6 text-xs">
+          <!-- 習性篩選 -->
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+            <span class="text-stone-400 shrink-0 font-medium">習性</span>
+            <div id="filter-habit-group" class="flex items-center gap-1.5">
+              <!-- JS 填入 -->
+            </div>
+          </div>
+
+          <!-- 花色篩選 -->
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+            <span class="text-stone-400 shrink-0 font-medium">花色</span>
+            <div id="filter-color-group" class="flex items-center gap-1.5">
+              <!-- JS 填入 -->
+            </div>
+          </div>
+
+          <!-- 特殊屬性篩選 -->
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+            <span class="text-stone-400 shrink-0 font-medium">屬性</span>
+            <div id="filter-trait-group" class="flex items-center gap-1.5">
+              <!-- JS 填入 -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 植物卡片網格 -->
+      <div id="guide-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- JS 動態生成 -->
+      </div>
+
+      <!-- 無結果提示 -->
+      <div id="guide-empty" class="hidden py-14 text-center bg-white/70 dark:bg-herbarium-card/70 rounded-3xl border border-dashed border-stone-300 dark:border-herbarium-border">
+        <p class="font-serif text-lg font-bold text-stone-700 dark:text-stone-200">找不到符合條件的植物</p>
+        <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 mb-4">試試放寬篩選條件，或改用「拍照辨識」上載實物相片分析。</p>
+        <button onclick="resetGuideFilters()" class="px-4 py-2 rounded-xl bg-pine-700 text-white text-xs font-semibold">顯示全部植物</button>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁三：我的觀察日誌 ==================== -->
+    <section id="view-log" class="hidden animate-fade-up space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-medium text-pine-700 dark:text-pine-200 bg-pine-100/70 dark:bg-pine-900/60 px-2.5 py-1 rounded-full mb-2">
+            紀錄保存於本機瀏覽器
+          </span>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-50">
+            我的香港草木觀察日誌
+          </h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="exportLogJSON()" class="px-3.5 py-2 rounded-xl bg-white dark:bg-herbarium-card border border-stone-200 dark:border-herbarium-border text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-[#22302A] transition">
+            匯出 JSON
+          </button>
+          <button onclick="requestClearLogs()" class="px-3.5 py-2 rounded-xl bg-white dark:bg-herbarium-card border border-stone-200 dark:border-herbarium-border text-xs font-medium text-terracotta hover:bg-red-50 dark:hover:bg-red-950/30 transition">
+            清空日誌
+          </button>
+        </div>
+      </div>
+
+      <!-- 統計數字列 -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white dark:bg-herbarium-card rounded-2xl border border-stone-200 dark:border-herbarium-border p-4 text-center">
+          <p id="stat-total" class="font-serif text-2xl sm:text-3xl font-bold text-pine-700 dark:text-pine-300">0</p>
+          <p class="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 mt-0.5">總觀察紀錄</p>
+        </div>
+        <div class="bg-white dark:bg-herbarium-card rounded-2xl border border-stone-200 dark:border-herbarium-border p-4 text-center">
+          <p id="stat-native" class="font-serif text-2xl sm:text-3xl font-bold text-emerald-700 dark:text-emerald-400">0</p>
+          <p class="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 mt-0.5">香港原生種</p>
+        </div>
+        <div class="bg-white dark:bg-herbarium-card rounded-2xl border border-stone-200 dark:border-herbarium-border p-4 text-center">
+          <p id="stat-protected" class="font-serif text-2xl sm:text-3xl font-bold text-ochre">0</p>
+          <p class="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 mt-0.5">重點保育種</p>
+        </div>
+      </div>
+
+      <!-- 日誌列表 -->
+      <div id="log-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- JS 填入 -->
+      </div>
+
+      <!-- 日誌空白狀態 -->
+      <div id="log-empty" class="py-14 text-center bg-white/70 dark:bg-herbarium-card/70 rounded-3xl border border-dashed border-stone-300 dark:border-herbarium-border">
+        <p class="font-serif text-lg font-bold text-stone-700 dark:text-stone-200">尚未建立任何觀察紀錄</p>
+        <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 mb-4">每次完成植物辨識或瀏覽圖鑑後，均可按「記入日誌」記錄你的行山發現。</p>
+        <button onclick="switchTab('identify')" class="px-4 py-2 rounded-xl bg-pine-700 text-white text-xs font-semibold">前往拍照辨識</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 移動端底部懸浮分頁欄 -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-linen/95 dark:bg-herbarium-bg/95 backdrop-blur-md border-t border-stone-200 dark:border-herbarium-border safe-bottom">
+    <div class="grid grid-cols-3 px-2 pt-2">
+      <button data-tab="identify" onclick="switchTab('identify')" class="nav-tab-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium gap-1 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span>拍照辨識</span>
+      </button>
+      <button data-tab="guide" onclick="switchTab('guide')" class="nav-tab-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium gap-1 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>特徵圖鑑</span>
+      </button>
+      <button data-tab="log" onclick="switchTab('log')" class="nav-tab-mobile relative flex flex-col items-center py-1.5 rounded-xl text-xs font-medium gap-1 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span>觀察日誌</span>
+        <span id="log-count-mobile" class="absolute top-1 right-6 px-1.5 py-0.2 text-[10px] leading-tight rounded-full bg-pine-700 text-white hidden">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== 彈窗：植物詳情（從圖鑑打開） ==================== -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeDetailModalOnBackdrop(event)">
+    <div class="bg-white dark:bg-herbarium-card w-full sm:max-w-2xl max-h-[90vh] rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-herbarium-border overflow-hidden flex flex-col shadow-2xl animate-fade-up">
+      <div class="px-5 py-3.5 border-b border-stone-100 dark:border-herbarium-border flex items-center justify-between">
+        <span class="text-xs font-semibold text-pine-700 dark:text-pine-300">圖鑑物種檔案</span>
+        <button onclick="closeDetailModal()" class="p-1.5 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="detail-modal-body" class="overflow-y-auto p-5 sm:p-6 space-y-4">
+        <!-- JS 動態填入 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗：資料來源與保育守則 ==================== -->
+  <div id="about-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAboutModal()">
+    <div class="bg-white dark:bg-herbarium-card w-full max-w-lg rounded-3xl border border-stone-200 dark:border-herbarium-border p-6 space-y-4 shadow-2xl animate-fade-up">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="font-serif text-xl font-bold text-pine-800 dark:text-pine-100">關於「柴娃娃 · 草木識」</h3>
+          <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">參考香港本地權威植物網架構設計</p>
+        </div>
+        <button onclick="closeAboutModal()" class="p-1.5 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="text-sm text-stone-600 dark:text-stone-300 space-y-3 leading-relaxed">
+        <p>本軟件設計靈感及分類欄位參考自本地植物愛好者常用之<strong>柴娃娃植物網（hkcww.org/hkplant）</strong>及漁農自然護理署<strong>香港植物標本室資料庫</strong>，整合「拍照 AI 視覺辨認」、「多維度特徵檢索」及「野外觀察日誌」三大功能。</p>
+        <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+          <p class="font-bold">⚠️ 重要免責與保育聲明</p>
+          <p>1. AI 辨識結果僅供自然教育與郊遊參考，<strong>切勿單憑辨認結果採摘、食用野生植物或作藥用</strong>（部分香港常見植物如了哥王、羊角拗、斷腸草等具劇毒）。</p>
+          <p>2. 根據香港法例第96章《林區及郊區條例》及其附例《林務規例》，切勿損毀政府土地上之野生植物；所有野生茶花、吊鐘花、土沉香等更屬受嚴格保護物種。</p>
+        </div>
+        <p class="text-xs text-stone-500 dark:text-stone-400">註：內置圖鑑之科學插畫為本應用程式原創繪製 SVG；涉及已核實之柴娃娃植物網條目均附直接連結，其餘物種則提供安全檢索連結。你亦可按「生成生態參考圖」即時由 AI 繪製對應物種視覺參考圖。</p>
+        <p class="text-xs text-stone-500 dark:text-stone-400"><strong>GitHub Pages 隱私設計：</strong>此版本專為個人及小圈子靜態部署而設，API Key 僅儲存在你目前瀏覽器的 <code class="px-1 py-0.5 rounded bg-stone-100 dark:bg-stone-800">localStorage</code>，切勿將金鑰直接寫死在公開的 GitHub 原始碼中。</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <a href="https://www.hkcww.org/hkplant/index.php" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-parchment dark:bg-[#22302A] text-stone-700 dark:text-stone-200 text-xs font-semibold">瀏覽柴娃娃植物網</a>
+        <button onclick="closeAboutModal()" class="px-4 py-2 rounded-xl bg-pine-700 text-white text-xs font-semibold">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗：Gemini API Key 與進階設定（GitHub Pages 專用） ==================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="bg-white dark:bg-herbarium-card w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-stone-200 dark:border-herbarium-border p-6 space-y-4 shadow-2xl animate-fade-up">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="font-serif text-xl font-bold text-pine-800 dark:text-pine-100">API 金鑰與連線設定</h3>
+          <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">供 GitHub Pages 個人／小圈子部署使用，僅儲存在本機瀏覽器</p>
+        </div>
+        <button onclick="closeSettingsModal()" class="p-1.5 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- API Key 輸入欄 -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="api-key-input" class="text-xs font-semibold text-stone-700 dark:text-stone-200">Gemini API Key</label>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-medium text-pine-700 dark:text-pine-300 hover:underline">前往 Google AI Studio 免費申請 ↗</a>
+        </div>
+        <div class="relative flex items-center">
+          <input id="api-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="貼上 AIza 開頭的 Gemini API Key" class="w-full rounded-2xl bg-linen dark:bg-[#131C18] border border-stone-200 dark:border-herbarium-border pl-4 pr-11 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-pine-500/50">
+          <button type="button" onclick="toggleApiKeyVisibility()" title="顯示／隱藏金鑰" class="absolute right-3 p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200">
+            <svg id="eye-icon-open" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg id="eye-icon-closed" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 測試結果訊息框 -->
+      <div id="settings-feedback" class="hidden p-3 rounded-2xl text-xs leading-relaxed"></div>
+
+      <!-- 進階模型名稱設定（方便日後 Google 更新模型編號時無需改程式碼） -->
+      <div class="pt-1 border-t border-stone-100 dark:border-herbarium-border">
+        <button type="button" onclick="toggleAdvancedModelPanel()" class="w-full py-1.5 flex items-center justify-between text-xs font-medium text-stone-600 dark:text-stone-300 hover:text-pine-700 dark:hover:text-pine-200 transition">
+          <span>進階設定：自訂模型名稱（通常保持預設即可）</span>
+          <svg id="adv-model-chevron" class="w-4 h-4 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div id="adv-model-panel" class="hidden pt-2.5 space-y-2.5 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="model-text-input" class="block text-stone-500 dark:text-stone-400 mb-1">辨識／問答模型</label>
+              <input id="model-text-input" type="text" spellcheck="false" class="w-full rounded-xl bg-linen dark:bg-[#131C18] border border-stone-200 dark:border-herbarium-border px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-pine-500/40">
+            </div>
+            <div>
+              <label for="model-image-input" class="block text-stone-500 dark:text-stone-400 mb-1">生態參考圖模型</label>
+              <input id="model-image-input" type="text" spellcheck="false" class="w-full rounded-xl bg-linen dark:bg-[#131C18] border border-stone-200 dark:border-herbarium-border px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-pine-500/40">
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="resetDefaultModels()" class="text-[11px] font-medium text-pine-700 dark:text-pine-300 hover:underline">重設為預設模型</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 安全提醒 -->
+      <div class="p-3.5 rounded-2xl bg-pine-50/70 dark:bg-pine-900/25 border border-pine-200/70 dark:border-pine-800/60 text-xs text-stone-700 dark:text-stone-300 space-y-1.5 leading-relaxed">
+        <p class="font-bold text-pine-800 dark:text-pine-200">🔒 小圈子安全使用建議</p>
+        <p>1. 金鑰只會儲存在你這部裝置的瀏覽器 <code class="px-1 rounded bg-white/80 dark:bg-black/30">localStorage</code>，換手機或無痕視窗需重新輸入。</p>
+        <p>2. 若你想把自己的金鑰分享給家人朋友，強烈建議先到 <strong>Google Cloud Console → Credentials</strong> 為該金鑰加上 <strong>HTTP 參照網址限制</strong>（只允許你的 <code class="px-1 rounded bg-white/80 dark:bg-black/30">https://帳號.github.io/*</code>）。</p>
+      </div>
+
+      <!-- 操作按鈕列 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <button type="button" id="clear-key-btn" onclick="clearSavedApiKey()" class="px-3 py-2 rounded-xl text-xs font-medium text-terracotta hover:bg-red-50 dark:hover:bg-red-950/30 transition">
+          清除已儲存金鑰
+        </button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="saveApiKeyDirect()" class="px-3.5 py-2 rounded-xl bg-parchment dark:bg-[#22302A] hover:bg-stone-200/80 dark:hover:bg-[#2B3D35] text-stone-700 dark:text-stone-200 text-xs font-semibold transition">
+            直接儲存
+          </button>
+          <button type="button" id="test-save-key-btn" onclick="saveAndTestApiKey()" class="px-4 py-2 rounded-xl bg-pine-700 hover:bg-pine-600 text-white text-xs font-semibold shadow-xs transition">
+            測試連線並儲存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗：自訂確認對話框（絕不使用 confirm()） ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-herbarium-card w-full max-w-sm rounded-3xl border border-stone-200 dark:border-herbarium-border p-5 space-y-4 shadow-2xl animate-fade-up">
+      <h4 id="confirm-title" class="font-serif text-lg font-bold text-stone-900 dark:text-stone-100">確認操作</h4>
+      <p id="confirm-message" class="text-sm text-stone-600 dark:text-stone-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 text-xs font-medium">取消</button>
+        <button id="confirm-accept-btn" class="px-4 py-2 rounded-xl bg-terracotta hover:bg-red-700 text-white text-xs font-semibold">確認</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 輕量 Toast 通知（絕不使用 alert()） ==================== -->
+  <div id="toast-container" class="fixed top-20 right-4 z-[70] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- ==================== 核心應用程式邏輯 ==================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. 全域設定、狀態與香港植物資料庫
+     * =========================================================================
+     */
+    // GitHub Pages 靜態部署設定：切勿在此填入真實 API Key，請透過網頁「設定」輸入並保存於 localStorage
+    const EMBEDDED_API_KEY = "";
+    const STORAGE_KEY_API = "hk_flora_gemini_api_key_v1";
+    const STORAGE_KEY_MODELS = "hk_flora_gemini_models_v1";
+    const DEFAULT_TEXT_MODEL = "gemini-3-flash-preview";
+    const DEFAULT_IMAGE_MODEL = "gemini-3.1-flash-image";
+    const STORAGE_KEY_LOG = "hk_flora_field_log_v1";
+    const STORAGE_KEY_THEME = "hk_flora_theme_v1";
+
+    // 已精選核實之 18 種香港代表植物資料（參考柴娃娃植物網及香港植物標本室欄位）
+    // 僅為已核對確實對應之條目填入 readid.php 編號，其餘使用安全搜尋連結以防錯誤跳轉
+    const HK_PLANTS = [
+      {
+        id: "bauhinia-blakeana",
+        cnName: "洋紫荊",
+        enName: "Hong Kong Orchid Tree",
+        scientificName: "Bauhinia × blakeana",
+        family: "豆科 Fabaceae",
+        habit: "喬木",
+        flowerColor: "紅粉",
+        origin: "本地天然雜交",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "香港市花（受《林區及郊區條例》一般保護）",
+        toxicity: "無毒（觀賞植物）",
+        isToxic: false,
+        floweringPeriod: "11月至翌年3月",
+        fruitingPeriod: "極少結果（不育）",
+        hkcwwId: null,
+        description: "常綠中等喬木，香港特別行政區區徽及市花原型。葉片近圓形或闊心形，先端二裂如羊蹄（俗稱聰明葉）；總狀花序開大型紫紅色花朵，五瓣，旗瓣具深紫紅色脈紋，帶淡雅清香。",
+        confusionNotes: "與「宮粉羊蹄甲」及「紅花羊蹄甲」極易混淆：洋紫荊冬季盛花、花色最深紫紅且通常不結莢果；宮粉羊蹄甲多在春季開花、花色粉白且會結長莢果。",
+        habitat: "廣泛栽種於香港全境市區公園、街道及郊野公園入口，如太平山、香港動植物公園及添馬公園。",
+        notes: "1880年代於香港薄扶林沿岸首度發現，1908年被植物學家鄧恩（S.T. Dunn）確認為獨立雜交種，學名紀念第十二任港督卜力伉儷。",
+        observedDefault: ["先端二裂羊蹄形葉", "深紫紅五瓣蘭花狀花朵", "旗瓣具深色條紋"]
+      },
+      {
+        id: "bauhinia-variegata",
+        cnName: "宮粉羊蹄甲",
+        enName: "Camel's Foot Tree",
+        scientificName: "Bauhinia variegata",
+        family: "豆科 Fabaceae",
+        habit: "喬木",
+        flowerColor: "紅粉",
+        origin: "外來栽培",
+        isNative: false,
+        isProtected: false,
+        protectionStatus: "市區常見行道樹，未列明第96章附例",
+        toxicity: "無顯著毒性",
+        isToxic: false,
+        floweringPeriod: "2月至5月",
+        fruitingPeriod: "5月至8月",
+        hkcwwId: 458,
+        description: "落葉小喬木。春季開花時葉片常大量脫落，滿樹繁花如粉紅雲霞。花瓣五枚，粉紅或淡紫紅色，當中旗瓣較寬且具黃綠色或深紅色斑點。葉革質、先端裂開約達三分之一至二分之一。",
+        confusionNotes: "分辨重點：春季盛放且花色偏粉白／淡粉、旗瓣帶黃綠雜斑並會結出扁平長條形豆莢者為宮粉羊蹄甲；洋紫荊花色深紫且無果。",
+        habitat: "全港各區屋苑、單車徑、海濱長廊及公路兩旁（如沙田城門河畔、大埔海濱公園）。",
+        notes: "落花時節常鋪滿路面形成粉紅花毯，是香港春季最受歡迎的賞花樹木之一。",
+        observedDefault: ["淡粉紅五瓣花朵", "旗瓣帶黃綠／深紅斑", "羊蹄狀對稱葉片"]
+      },
+      {
+        id: "enkianthus-quinqueflorus",
+        cnName: "吊鐘花",
+        enName: "Chinese New Year Flower",
+        scientificName: "Enkianthus quinqueflorus",
+        family: "杜鵑花科 Ericaceae",
+        habit: "灌木",
+        flowerColor: "紅粉",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: true,
+        protectionStatus: "香港法例第96章《林務規例》受保護植物",
+        toxicity: "無顯著毒性報告（切勿食用）",
+        isToxic: false,
+        floweringPeriod: "1月至3月（農曆新年前後）",
+        fruitingPeriod: "9月至12月",
+        hkcwwId: null,
+        description: "落葉灌木或小喬木，枝條平滑。春季開出粉紅色鐘形下垂花朵，每叢常聚生五朵或以上，花瓣半透明如玉石雕琢；初春嫩葉呈明亮緋紅色，極具觀賞價值。",
+        confusionNotes: "憑下垂鐘狀粉紅肉質花冠及叢生枝頂的形態極易辨認，一般不易與其他杜鵑混雜；與同科紅杜鵑相比，紅杜鵑花朵為漏斗狀而非倒垂鐘形。",
+        habitat: "生於海拔較高的開闊山坡、灌叢及岩石坡，著名觀賞點包括西貢大枕蓋、紫羅蘭山、馬鞍山及鹿巢山。",
+        notes: "舊日港人愛折枝作年花，致使野生數量銳減；現嚴禁非法管有、採摘及售賣野生吊鐘花。",
+        observedDefault: ["下垂鐘形粉紅花叢", "半透明蠟質花瓣", "頂生橢圓革質葉"]
+      },
+      {
+        id: "bombax-ceiba",
+        cnName: "木棉",
+        enName: "Red Cotton Tree",
+        scientificName: "Bombax ceiba",
+        family: "木棉科／錦葵科 Malvaceae",
+        habit: "喬木",
+        flowerColor: "紅粉",
+        origin: "外來／歷史久遠栽培",
+        isNative: false,
+        isProtected: false,
+        protectionStatus: "一般政府土地受《林區及郊區條例》保護",
+        toxicity: "無顯著毒性（常見於涼茶五花茶）",
+        isToxic: false,
+        floweringPeriod: "2月至4月",
+        fruitingPeriod: "4月至6月",
+        hkcwwId: null,
+        description: "高大落葉喬木，樹幹通直，幼樹皮常有圓錐形瘤刺，老樹具板根。早春葉落盡時滿樹盛開碩大橙紅色肉質花朵，花瓣五枚反捲，中央雄蕊多數聚成管狀；果熟開裂散出雪白棉絮。",
+        confusionNotes: "香港另有「絲木棉／美人樹」與之近似，但絲木棉多在秋季開花且花色偏粉紫紅、樹幹呈酒瓶狀；木棉則於早春開鮮紅或橙紅色大花。",
+        habitat: "全港街道、學校及鄉村常見（如荃灣、元朗、粉嶺及港島金鐘一帶）。",
+        notes: "又名「英雄樹」。落花可曬乾製作廣東涼茶「五花茶」材料之一（郊野地撿之花朵或受污染，不宜自行食用）。",
+        observedDefault: ["碩大鮮紅五瓣肉質花", "粗壯密集雄蕊束", "花開無葉冬春落葉枝"]
+      },
+      {
+        id: "rhododendron-simsii",
+        cnName: "紅杜鵑（映山紅）",
+        enName: "Sims' Azalea",
+        scientificName: "Rhododendron simsii",
+        family: "杜鵑花科 Ericaceae",
+        habit: "灌木",
+        flowerColor: "紅粉",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: true,
+        protectionStatus: "香港法例第96章《林務規例》受保護植物",
+        toxicity: "葉及花含杜鵑花毒素，誤食可致中毒",
+        isToxic: true,
+        floweringPeriod: "3月至5月",
+        fruitingPeriod: "8月至11月",
+        hkcwwId: null,
+        description: "半常綠灌木，分枝密，小枝及葉面披褐色伏毛。漏斗形花朵鮮紅或深紅，常 2 至 6 朵簇生枝頂，上方花瓣內側常帶深紅色斑點。香港野生杜鵑之中最常見的一種。",
+        confusionNotes: "與外來栽培之「錦繡杜鵑」近似，但錦繡杜鵑花瓣多粉紫紅且體型較大；另一原生種「羊角杜鵑」則開淡紅紫色花。",
+        habitat: "山坡灌叢、林緣及開闊山脊，如馬鞍山、大帽山及港島南區郊野徑。",
+        notes: "所有香港野生杜鵑花均受《林務規例》嚴格保護，切勿折花採挖。",
+        observedDefault: ["鮮紅漏斗狀花朵", "上瓣內側深紅斑點", "細毛披覆狹卵形葉"]
+      },
+      {
+        id: "polyspora-axillaris",
+        cnName: "大頭茶",
+        enName: "Hong Kong Gordonia",
+        scientificName: "Polyspora axillaris",
+        family: "山茶科 Theaceae",
+        habit: "喬木",
+        flowerColor: "白綠",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "常見原生樹種（郊野土地上受第96章一般保護）",
+        toxicity: "無顯著毒性",
+        isToxic: false,
+        floweringPeriod: "10月至翌年1月",
+        fruitingPeriod: "次年6月至9月",
+        hkcwwId: null,
+        description: "常綠小喬木或灌木，樹皮灰白斑駁。秋冬之交滿樹綻放潔白如荷之大花，五枚花瓣基部微連，中央擁有一團燦爛金黃色雄蕊；葉厚革質倒披針形，常聚生枝頂，老葉落前轉為鮮紅。",
+        confusionNotes: "常與同科「木荷」混淆：木荷花朵較小且多在夏季開花；大頭茶花徑可達 7–10 厘米、於秋冬開花且果實為長橢圓形木質蒴果。",
+        habitat: "香港山坡次生林及山頂灌叢非常普遍，如太平山、大帽山、城門及龍脊一帶。",
+        notes: "秋冬山徑上隨處可見雪白落花鋪地，極富詩意，素有「香港秋日白茶」美譽。",
+        observedDefault: ["潔白五瓣碗狀大花", "中央密集金黃色雄蕊", "厚革質倒披針形聚生葉"]
+      },
+      {
+        id: "camellia-crapnelliana",
+        cnName: "紅皮糙果茶",
+        enName: "Crapnell's Camellia",
+        scientificName: "Camellia crapnelliana",
+        family: "山茶科 Theaceae",
+        habit: "喬木",
+        flowerColor: "白綠",
+        origin: "香港原生（模式產地）",
+        isNative: true,
+        isProtected: true,
+        protectionStatus: "香港法例第96章《林務規例》及國家二級保護植物",
+        toxicity: "無顯著毒性",
+        isToxic: false,
+        floweringPeriod: "10月至12月",
+        fruitingPeriod: "翌年9月至10月",
+        hkcwwId: null,
+        description: "罕見常綠小喬木，最顯著特徵為平滑帶磚紅／紅褐色並呈片狀剝落的樹皮。葉革質橢圓形；秋冬開大型純白色花，中央具金黃雄蕊；果實呈拳頭般球形且外皮粗糙。",
+        confusionNotes: "與大頭茶同為秋冬開白花山茶科植物，但紅皮糙果茶樹皮明顯偏紅褐色、葉緣具細鋸齒，果實為大球形糙果而非長條蒴果。",
+        habitat: "極為稀有，野生族群僅見於柏架山及馬鞍山等少數密林，城門標本林亦有保育種植。",
+        notes: "1903年由當時香港植物及林務部助理總監克拉普內爾（W.J. Crapnell）於柏架山首度發現，為香港重要珍稀原生樹種。",
+        observedDefault: ["磚紅平滑脫落樹皮", "純白山茶狀單生花", "球形表面粗糙木質果"]
+      },
+      {
+        id: "ficus-microcarpa",
+        cnName: "細葉榕",
+        enName: "Chinese Banyan",
+        scientificName: "Ficus microcarpa",
+        family: "桑科 Moraceae",
+        habit: "喬木",
+        flowerColor: "無顯花",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "市區及郊野極常見（郊野受一般保護；多株列入古樹名木冊）",
+        toxicity: "乳白色汁液或引起皮膚過敏",
+        isToxic: false,
+        floweringPeriod: "全年（隱頭花序）",
+        fruitingPeriod: "全年（熟果紫紅）",
+        hkcwwId: null,
+        description: "大型常綠喬木，樹冠極為寬廣茂密，枝條下垂並長出眾多細長褐色氣生根，落土後粗化為支柱根。單葉互生、橢圓至倒卵形、革質無毛；無瓣隱頭果成對腋生，成熟時由綠轉黃再變深紫黑。",
+        confusionNotes: "與外來「垂葉榕」相比，細葉榕葉尖短鈍且氣生根豐富；與「高山榕」相比，細葉榕葉片及隱頭果皆細小許多。",
+        habitat: "遍佈全港公園、廟宇村口、石牆縫隙（石牆樹）及風水林，亦見於市區如尖沙咀九龍公園及彌敦道。",
+        notes: "細葉榕隱頭果是本地鳥類、果蝠及榕小蜂的重要食物與棲所，屬典型熱帶「生態關鍵物種」。",
+        observedDefault: ["繁密下垂褐色氣生根", "細小革質橢圓形葉", "腋生成對細小隱頭果"]
+      },
+      {
+        id: "ficus-hispida",
+        cnName: "對葉榕",
+        enName: "Opposite-leaved Fig",
+        scientificName: "Ficus hispida",
+        family: "桑科 Moraceae",
+        habit: "喬木",
+        flowerColor: "無顯花",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "香港原生常見先鋒樹種",
+        toxicity: "白色乳汁接觸皮膚可致痕癢，不可生食",
+        isToxic: false,
+        floweringPeriod: "全年（隱頭花序）",
+        fruitingPeriod: "全年",
+        hkcwwId: 151,
+        description: "小喬木，枝幹中空，少見之榕屬「對生葉」種類。葉片大型闊卵形至長圓形，兩面披糙毛觸感微粗糙，葉緣具鋸齒。具明顯「幹生花果」現象，成串扁球形有縱稜的綠果直接掛在樹幹或老枝上。",
+        confusionNotes: "認葉對生＋樹幹結成串帶毛綠果即可一眼認出，在港產榕屬植物中極具辨識度。",
+        habitat: "常生於林緣、溪澗旁、村邊荒地及次生林濕潤處。",
+        notes: "果實成熟呈淡黃綠色，為果蝠、白頭鵯及赤腹松鼠最愛；葉片亦是多種粉蝶／蛺蝶幼蟲寄主植物。",
+        observedDefault: ["明顯對生大型糙毛葉", "老莖幹成串結扁球綠果", "枝條中空含白汁"]
+      },
+      {
+        id: "heptapleurum-heptaphyllum",
+        cnName: "鴨腳木（鵝掌柴）",
+        enName: "Ivy Tree",
+        scientificName: "Heptapleurum heptaphyllum",
+        family: "五加科 Araliaceae",
+        habit: "喬木",
+        flowerColor: "白綠",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "香港最常見原生喬木之一",
+        toxicity: "無顯著毒性",
+        isToxic: false,
+        floweringPeriod: "11月至12月",
+        fruitingPeriod: "12月至翌年2月",
+        hkcwwId: 342,
+        description: "常綠喬木。掌狀複葉由 6 至 9 枚長橢圓形小葉呈輻射狀排列，形似鴨掌或雨傘骨架，因而得名「鴨腳木」。冬季頂生圓錐花序開滿細密黃白色小花，隨後結成球形熟時紫黑色的核果。",
+        confusionNotes: "與室內觀葉種「鵝掌藤（七葉蓮）」十分相似，但鴨腳木為喬木、小葉較大且長圓；鵝掌藤為攀援／灌木狀且小葉偏短圓革質。",
+        habitat: "全港山林、風水林、市區公園與屋苑樹叢廣泛分佈，堪稱香港山頭的「基礎樹種」。",
+        notes: "冬季開花時能產出大量花蜜，是本地蜜蜂及冬候鳥極為珍貴的過冬食源（著名之「冬蜜／鴨腳木蜜」即源自此樹）。",
+        observedDefault: ["掌狀複葉 radiating 小葉", "形似鴨腳／傘骨", "頂生黃白色細小花序"]
+      },
+      {
+        id: "aquilaria-sinensis",
+        cnName: "土沉香（牙香樹）",
+        enName: "Incense Tree",
+        scientificName: "Aquilaria sinensis",
+        family: "瑞香科 Thymelaeaceae",
+        habit: "喬木",
+        flowerColor: "黃橙",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: true,
+        protectionStatus: "香港法例第586章《保護瀕危動植物物種條例》管制",
+        toxicity: "無顯著毒性（嚴禁砍伐損毀）",
+        isToxic: false,
+        floweringPeriod: "3月至5月",
+        fruitingPeriod: "7月至9月",
+        hkcwwId: null,
+        description: "常綠喬木，樹皮呈淺灰白色且平滑。葉互生革質、卵形至長橢圓形，先端突尖，葉脈細密而明顯平行。春末開淡黃綠色小花，帶淡雅甜香；果實為梨形木質蒴果，密被灰黃色短絨毛。",
+        confusionNotes: "憑葉面光亮、側脈極細密平行及梨形帶絨毛雙裂蒴果辨識；切勿僅因見樹幹有傷痕就隨意靠近，應遠觀保護。",
+        habitat: "香港鄉村風水林、海岸樹林及次生林（如大埔林村、梅子林及西貢一帶）。",
+        notes: "「香港」一名相傳與古代轉口香木有關，土沉香更是香港最具歷史代表性的原生樹種，近年受非法砍伐威脅，如發現疑似偷伐行為請通知漁護署或警方。",
+        observedDefault: ["細密平行側脈卵形葉", "淡黃綠色細小花簇", "梨形絨毛木質蒴果"]
+      },
+      {
+        id: "rhodomyrtus-tomentosa",
+        cnName: "桃金娘（崗稔）",
+        enName: "Rose Myrtle",
+        scientificName: "Rhodomyrtus tomentosa",
+        family: "桃金孃科 Myrtaceae",
+        habit: "灌木",
+        flowerColor: "紅粉",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "郊野山坡常見原生灌木",
+        toxicity: "熟果可作野生教育認識（切勿隨意在郊野採食）",
+        isToxic: false,
+        floweringPeriod: "4月至7月",
+        fruitingPeriod: "7月至10月",
+        hkcwwId: null,
+        description: "常綠灌木，嫩枝與葉背覆灰白色短絨毛。葉片對生、革質橢圓形，具有三條極明顯的主脈（離基三出脈）。春夏盛開五瓣玫紅至淡粉紅花朵，中央綴有眾多粉紅雄蕊；夏秋結紫黑色倒卵形漿果。",
+        confusionNotes: "與同科「野牡丹」系列（其實野牡丹為野牡丹科）常被遊人混淆：野牡丹多具五條平行弧形脈及紫花黃雄蕊；桃金娘僅有三條明顯主脈且開粉紅花。",
+        habitat: "陽光充沛之山坡草叢、林緣及行山徑旁，如麥理浩徑、大潭及南丫島山徑。",
+        notes: "粵語俗稱「崗稔」，老一輩港人童年郊遊記憶植物；亦是本地授粉蜂類及雀鳥的夏秋食糧。",
+        observedDefault: ["三條明顯平行主葉脈", "粉紅五瓣繁密雄蕊花", "紫黑色壺形漿果"]
+      },
+      {
+        id: "wikstroemia-indica",
+        cnName: "了哥王",
+        enName: "Indian Stringbush",
+        scientificName: "Wikstroemia indica",
+        family: "瑞香科 Thymelaeaceae",
+        habit: "灌木",
+        flowerColor: "黃橙",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "常見原生低矮灌木",
+        toxicity: "⚠️ 全株具毒！樹皮、葉及鮮紅果實切勿觸汁或誤食",
+        isToxic: true,
+        floweringPeriod: "幾乎全年（夏秋尤盛）",
+        fruitingPeriod: "夏秋至冬",
+        hkcwwId: 32,
+        description: "小灌木，莖枝暗紅褐色且樹皮極韌（難以徒手折斷）。葉片對生、倒卵形至長橢圓形、表面光滑藍綠。頂生短總狀花序開淡黃綠色細小筒狀四裂花；果實初綠，熟時呈極為鮮豔的橙紅色卵形漿果。",
+        confusionNotes: "極具警示性：鮮豔小紅果看似誘人野果，但具毒性！憑韌性極高的暗紅皮枝條、對生匙形葉及黃綠四裂管狀花即可識別。",
+        habitat: "極為普遍於香港開闊山坡、矮灌叢、村邊路側及荒地。",
+        notes: "屬於香港郊野必須認識之「常見有毒植物」，帶小朋友行山時應教導遠觀不觸不食。",
+        observedDefault: ["鮮豔橙紅色卵形果實", "細小黃綠筒狀四裂花", "對生光滑倒卵形葉"]
+      },
+      {
+        id: "scaevola-taccada",
+        cnName: "草海桐",
+        enName: "Beach Cabbage / Sea Lettuce",
+        scientificName: "Scaevola taccada",
+        family: "草海桐科 Goodeniaceae",
+        habit: "灌木",
+        flowerColor: "白綠",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "香港典型海岸先鋒植物",
+        toxicity: "無顯著毒性（不建議採食）",
+        isToxic: false,
+        floweringPeriod: "4月至11月",
+        fruitingPeriod: "7月至12月",
+        hkcwwId: null,
+        description: "常綠濱海大灌木。肉質匙形葉片厚而光亮，簇生枝頂成蓮座狀以抵禦強風鹽霧。最奇特之處在於其「半朵花」構造：五枚白色花瓣全部向同一側展開，形如小扇；成熟核果呈圓球狀雪白色。",
+        confusionNotes: "憑「只長半邊的白色扇形花」及肥厚肉質海岸蓮座葉，在香港海岸植物中幾無可混淆物種。",
+        habitat: "沙灘後方、沿岸石坡及海堤邊，如西貢橋咀洲、長洲、大浪灣及東涌沿岸。",
+        notes: "能耐高鹽分與乾燥海風，果實外部具海綿質組織，可隨海流長距離漂浮傳播，是極佳的防風固沙海岸植物。",
+        observedDefault: ["半邊展開白色扇形花", "厚肉質光亮蓮座匙形葉", "雪白色圓球形核果"]
+      },
+      {
+        id: "centella-asiatica",
+        cnName: "崩大碗（積雪草）",
+        enName: "Gotu Kola / Asiatic Pennywort",
+        scientificName: "Centella asiatica",
+        family: "傘形科 Apiaceae",
+        habit: "草本",
+        flowerColor: "白綠",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "鄉郊及濕地常見地被草本",
+        toxicity: "可作植物認識（郊野採集具衛生及寄生蟲風險，請勿隨意摘食）",
+        isToxic: false,
+        floweringPeriod: "4月至10月",
+        fruitingPeriod: "5月至11月",
+        hkcwwId: 1908,
+        description: "多年生匍匐草本，纖細莖幹沿地面橫向爬行並在節上生根長葉。葉片呈圓腎形或扇形，邊緣具鈍鋸齒，基部凹缺如「崩了一角的瓷碗」，故廣東人稱作崩大碗。花細小粉白或紫紅，隱於葉柄基部。",
+        confusionNotes: "常與「天胡荽／銅錢草」混雜：銅錢草葉柄接在葉片背心（盾狀著生）；崩大碗葉柄接在葉緣缺口處且葉質較厚帶淡草藥氣味。",
+        habitat: "田埂、濕潤草地、溪溝邊及公園陰涼草坪（如大埔林村、荔枝窩及粉嶺農地附近）。",
+        notes: "廣東傳統涼茶與煲湯常用藥草，亦是現代護膚品中耳熟能詳的「積雪草」成分來源。",
+        observedDefault: ["圓腎形邊緣缺口葉片", "葉緣具圓鈍波狀鋸齒", "細長匍匐莖貼地生長"]
+      },
+      {
+        id: "dicranopteris-pedata",
+        cnName: "芒萁",
+        enName: "False Staghorn Fern",
+        scientificName: "Dicranopteris pedata",
+        family: "裏白科 Gleicheniaceae",
+        habit: "蕨類",
+        flowerColor: "無顯花",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "香港酸性貧瘠山坡最優勢蕨類",
+        toxicity: "無毒（但山火時易燃）",
+        isToxic: false,
+        floweringPeriod: "無花（孢子繁殖）",
+        fruitingPeriod: "孢子囊群生於葉背",
+        hkcwwId: 2810,
+        description: "多年生陸生蕨類，具長而匍匐之地下根莖，常成片覆蓋整片向陽山坡。羽葉呈極具特色的「Y 字形多次二叉分枝」，分叉點常生有休眠芽；最後一對羽片下方常伴有托葉狀副羽片。",
+        confusionNotes: "分辨「芒萁」與「假芒萁」：芒萁葉軸呈不斷二叉分枝且枝節具一對向下反折的托葉狀羽片；假芒萁則多為對生分枝、小羽片較寬且葉背偏白粉。",
+        habitat: "遍佈全港陽光充足、土壤酸性而貧瘠之山坡及行山徑旁，乃「先鋒植物」典範。",
+        notes: "能耐乾旱貧瘠，根系緊抓泥土防止水土流失；惟秋季枯葉乾燥易燃，郊遊時務必留意山火安全。",
+        observedDefault: ["Y 字形重複二叉分枝", "梳齒狀羽狀深裂小片", "向陽山坡大片群生"]
+      },
+      {
+        id: "sticherus-truncatus",
+        cnName: "假芒萁",
+        enName: "Truncate Umbrella Fern",
+        scientificName: "Sticherus truncatus",
+        family: "裏白科 Gleicheniaceae",
+        habit: "蕨類",
+        flowerColor: "無顯花",
+        origin: "香港原生",
+        isNative: true,
+        isProtected: false,
+        protectionStatus: "香港郊野林緣及開闊山坡常見蕨類",
+        toxicity: "無顯著毒性",
+        isToxic: false,
+        floweringPeriod: "無花（孢子繁殖）",
+        fruitingPeriod: "孢子囊群沿脈兩側排列",
+        hkcwwId: 2806,
+        description: "大型陸生蕨類，外形優雅如層疊小雨傘。葉軸亦作假二叉分枝，惟每層分枝較整齊對稱，葉柄及羽軸常帶啡紅色鱗片；裂片較芒萁稍寬而整齊，葉背常具淡灰白色粉霜。",
+        confusionNotes: "相對於亂中有序的芒萁，假芒萁分枝角度更具層次傘狀感，且末回羽軸兩側小裂片常較平滑、末端微截形或鈍圓。",
+        habitat: "多見於較濕潤或半陰之山坡路旁、林緣及海拔稍高山谷（如大帽山、城門林道）。",
+        notes: "「假芒萁」同樣屬於裏白科，是認識香港豐富蕨類多樣性的入門代表種之一。",
+        observedDefault: ["層疊對稱傘狀二叉分枝", "羽片葉背具淡白粉", "棕褐色帶鱗片羽軸"]
+      },
+      {
+        id: "stachytarpheta-jamaicensis",
+        cnName: "長穗木（假敗醬）",
+        enName: "Blue Snakeweed / Porterweed",
+        scientificName: "Stachytarpheta jamaicensis",
+        family: "馬鞭草科 Verbenaceae",
+        habit: "草本",
+        flowerColor: "紫",
+        origin: "外來歸化",
+        isNative: false,
+        isProtected: false,
+        protectionStatus: "香港郊野路旁極常見歸化草本",
+        toxicity: "無顯著毒性（外來強勢植物）",
+        isToxic: false,
+        floweringPeriod: "幾乎全年（5月至10月最盛）",
+        fruitingPeriod: "全年",
+        hkcwwId: null,
+        description: "多年生草本或半灌木，株高可達 1 米。葉片對生，卵形至橢圓形，葉面常略帶泡狀皺紋且葉緣具粗鋸齒。枝頂抽出極長而纖細的穗狀花序（似鼠尾），沿花穗由下而上逐日開出鮮豔藍紫色五裂小花。",
+        confusionNotes: "香港亦見近親「牙買加長穗木」及「假馬鞭」類群之分類討論，一般視葉面皺感、葉色深綠或藍綠、葉脈明顯程度與花色深淺加以區分（參考柴娃娃植物網最新紀錄）。",
+        habitat: "全港荒地、村邊路側、郊野公園入口及陽光充足的草坡。",
+        notes: "雖屬外來歸化種，但花蜜極為豐富，是香港市郊吸引粉蝶、斑蝶及蜜蜂的重要「蜜源植物」。",
+        observedDefault: ["細長鼠尾狀穗狀花序", "鮮豔藍紫色五裂小花", "對生粗鋸齒皺紋卵葉"]
+      }
+    ];
+
+    // 執行時狀態
+    const state = {
+      activeTab: "identify",
+      cameraStream: null,
+      facingMode: "environment",
+      currentImageDataUrl: null,     // 目前準備辨識的相片 dataURL (使用者拍攝/上載)
+      currentImageBase64: null,      // 純 base64 字串
+      currentMimeType: "image/jpeg",
+      currentSamplePlantId: null,    // 如係使用內置標本測試，記錄其 ID
+      currentCandidates: [],         // 辨識返回的候選列表（通常 1–3 個）
+      activeCandidateIdx: 0,
+      generatedRefImages: {},        // 快取 AI 生成之參考相片 { plantKey: dataUrl }
+      filters: {
+        habit: "全部",
+        color: "全部",
+        trait: "全部"
+      },
+      logs: [],
+      pendingConfirmCallback: null
+    };
+
+    /**
+     * =========================================================================
+     * 2. 原創科學感 SVG 植物標本插畫引擎（無需外部圖檔 URL，離線即現）
+     * =========================================================================
+     */
+    function renderPlantSVG(plantId, extraClass = "w-full h-full") {
+      const plates = {
+        "bauhinia-blakeana": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F4EFE7"/>
+            <circle cx="120" cy="90" r="70" fill="#E9DFD3" opacity="0.5"/>
+            <!-- 羊蹄形二裂葉 -->
+            <g transform="translate(65,112) rotate(-18)">
+              <path d="M0,18 C-28,15 -42,-8 -25,-30 C-15,-42 -4,-30 0,-18 C4,-30 15,-42 25,-30 C42,-8 28,15 0,18 Z" fill="#2E6A4F" stroke="#1B4332" stroke-width="1.6"/>
+              <path d="M0,18 L0,-18 M0,6 L-18,-10 M0,6 L18,-10 M0,-4 L-12,-24 M0,-4 L12,-24" stroke="#8BC3A3" stroke-width="1" fill="none" opacity="0.7"/>
+            </g>
+            <g transform="translate(178,125) rotate(24) scale(0.75)">
+              <path d="M0,18 C-28,15 -42,-8 -25,-30 C-15,-42 -4,-30 0,-18 C4,-30 15,-42 25,-30 C42,-8 28,15 0,18 Z" fill="#3B7F60" stroke="#1B4332" stroke-width="1.6"/>
+            </g>
+            <!-- 洋紫荊深紫紅五瓣花 -->
+            <g transform="translate(132,74)">
+              <path d="M0,0 C-14,-22 -12,-48 0,-52 C12,-48 14,-22 0,0 Z" fill="#8B1E5B"/>
+              <path d="M0,0 C-26,-8 -48,2 -46,16 C-44,28 -18,22 0,0 Z" fill="#A62A6E" transform="rotate(-18)"/>
+              <path d="M0,0 C26,-8 48,2 46,16 C44,28 18,22 0,0 Z" fill="#A62A6E" transform="rotate(18)"/>
+              <path d="M0,0 C-20,16 -32,42 -18,48 C-4,54 2,26 0,0 Z" fill="#9A2464" transform="rotate(12)"/>
+              <path d="M0,0 C20,16 32,42 18,48 C4,54 -2,26 0,0 Z" fill="#9A2464" transform="rotate(-12)"/>
+              <!-- 旗瓣脈紋 -->
+              <path d="M0,-6 L0,-44 M0,-14 L-6,-34 M0,-14 L6,-34" stroke="#530B33" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
+              <!-- 雄蕊 -->
+              <path d="M0,0 Q10,-4 18,12 M0,0 Q6,2 10,18 M0,0 Q-2,6 -4,20" stroke="#F8E7F0" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+              <circle cx="18" cy="12" r="2.2" fill="#E6B84C"/>
+              <circle cx="10" cy="18" r="2" fill="#E6B84C"/>
+              <circle cx="-4" cy="20" r="2" fill="#E6B84C"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#6B6257">Bauhinia × blakeana</text>
+          </svg>`,
+
+        "bauhinia-variegata": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F6F1EE"/>
+            <circle cx="120" cy="88" r="68" fill="#F0E3E5" opacity="0.65"/>
+            <g transform="translate(66,118) rotate(-20)">
+              <path d="M0,18 C-26,14 -38,-8 -22,-28 C-14,-38 -4,-28 0,-16 C4,-28 14,-38 22,-28 C38,-8 26,14 0,18 Z" fill="#4E8A68" stroke="#28563C" stroke-width="1.5"/>
+              <path d="M0,18 L0,-16 M0,5 L-15,-10 M0,5 L15,-10" stroke="#A7D3B9" stroke-width="1" fill="none"/>
+            </g>
+            <g transform="translate(132,76)">
+              <path d="M0,0 C-15,-22 -13,-46 0,-50 C13,-46 15,-22 0,0 Z" fill="#F7D5E2" stroke="#D99CB5" stroke-width="1"/>
+              <path d="M0,0 C-26,-8 -44,2 -42,15 C-40,26 -16,20 0,0 Z" fill="#FBE8F0" stroke="#D99CB5" stroke-width="1" transform="rotate(-18)"/>
+              <path d="M0,0 C26,-8 44,2 42,15 C40,26 16,20 0,0 Z" fill="#FBE8F0" stroke="#D99CB5" stroke-width="1" transform="rotate(18)"/>
+              <path d="M0,0 C-18,14 -28,38 -15,44 C-2,50 2,24 0,0 Z" fill="#F6DCE7" stroke="#D99CB5" stroke-width="1" transform="rotate(10)"/>
+              <path d="M0,0 C18,14 28,38 15,44 C2,50 -2,24 0,0 Z" fill="#F6DCE7" stroke="#D99CB5" stroke-width="1" transform="rotate(-10)"/>
+              <!-- 粉紅斑紋與黃綠點 -->
+              <path d="M0,-12 C-6,-22 -5,-36 0,-40 C5,-36 6,-22 0,-12 Z" fill="#CE5E8E" opacity="0.65"/>
+              <circle cx="0" cy="-22" r="2.6" fill="#C2CE64"/>
+              <path d="M0,0 Q10,-2 16,13 M0,0 Q4,4 8,19" stroke="#C989A4" stroke-width="1.5" fill="none"/>
+              <circle cx="16" cy="13" r="2" fill="#E3B34C"/>
+              <circle cx="8" cy="19" r="2" fill="#E3B34C"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#736368">Bauhinia variegata</text>
+          </svg>`,
+
+        "enkianthus-quinqueflorus": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F5F1EC"/>
+            <path d="M120,160 Q116,95 124,42" stroke="#7E5748" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <!-- 嫩紅新葉 -->
+            <path d="M123,46 Q95,22 72,30 Q90,52 123,46 Z" fill="#C96F69" opacity="0.88"/>
+            <path d="M124,46 Q152,20 176,30 Q154,54 124,46 Z" fill="#5A8C66"/>
+            <path d="M122,52 Q98,64 78,56 Q96,42 122,52 Z" fill="#6BA077"/>
+            <!-- 垂吊鐘形粉紅花叢 -->
+            <g stroke="#B84B66" stroke-width="1" fill="none">
+              <path d="M123,54 Q102,72 95,92"/><path d="M123,54 Q114,76 112,102"/><path d="M123,54 Q134,76 136,100"/><path d="M123,54 Q148,74 152,90"/><path d="M123,54 Q122,82 124,116"/>
+            </g>
+            ${[[95,92,-12],[112,102,-4],[136,100,8],[152,90,15],[124,116,2]].map(([x,y,r])=>`
+              <g transform="translate(${x},${y}) rotate(${r})">
+                <path d="M-9,0 C-10,12 -14,22 -14,26 C-8,28 -4,24 0,27 C4,24 8,28 14,26 C14,22 10,12 9,0 C5,-4 -5,-4 -9,0 Z" fill="#F29EB3" fill-opacity="0.9" stroke="#C55D7B" stroke-width="1"/>
+                <path d="M-5,2 C-5,10 -6,18 -6,22" stroke="#FCE3E9" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+                <circle cx="0" cy="0" r="3" fill="#B53E60"/>
+              </g>
+            `).join("")}
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#6F5E59">Enkianthus quinqueflorus</text>
+          </svg>`,
+
+        "bombax-ceiba": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F5EFE8"/>
+            <path d="M40,145 Q110,125 188,108" stroke="#6B6258" stroke-width="9" stroke-linecap="round" fill="none"/>
+            <path d="M98,132 L92,110" stroke="#6B6258" stroke-width="5" stroke-linecap="round"/>
+            <path d="M150,118 L156,96" stroke="#6B6258" stroke-width="4" stroke-linecap="round"/>
+            <!-- 鮮紅肉質木棉花 -->
+            <g transform="translate(115,82)">
+              <path d="M0,18 C-28,22 -52,-4 -42,-28 C-30,-42 -8,-24 0,-8 Z" fill="#C93320"/>
+              <path d="M0,18 C28,22 52,-4 42,-28 C30,-42 8,-24 0,-8 Z" fill="#D84028"/>
+              <path d="M0,18 C-16,-14 -14,-52 0,-56 C14,-52 16,-14 0,18 Z" fill="#B72B1A"/>
+              <path d="M0,18 C-36,12 -38,40 -14,42 C-2,42 2,26 0,18 Z" fill="#E04E30"/>
+              <path d="M0,18 C36,12 38,40 14,42 C2,42 -2,26 0,18 Z" fill="#D43E24"/>
+              <!-- 中央粗壯雄蕊束 -->
+              <rect x="-5" y="-22" width="10" height="32" rx="4" fill="#F29F3D"/>
+              <circle cx="0" cy="-24" r="6" fill="#5A2318"/>
+              <circle cx="-8" cy="-16" r="2.2" fill="#FFD966"/>
+              <circle cx="8" cy="-16" r="2.2" fill="#FFD966"/>
+              <circle cx="-6" cy="-8" r="2.2" fill="#FFD966"/>
+              <circle cx="6" cy="-8" r="2.2" fill="#FFD966"/>
+            </g>
+            <!-- 花托 -->
+            <path d="M98,108 Q115,120 132,108 L128,96 L102,96 Z" fill="#4E5B3E"/>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#6F5B53">Bombax ceiba</text>
+          </svg>`,
+
+        "rhododendron-simsii": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F6F1EE"/>
+            <g fill="#3E6E4A" stroke="#22452B" stroke-width="1.2">
+              <ellipse cx="78" cy="115" rx="28" ry="11" transform="rotate(-32 78 115)"/>
+              <ellipse cx="164" cy="118" rx="28" ry="11" transform="rotate(28 164 118)"/>
+              <ellipse cx="120" cy="134" rx="24" ry="10" transform="rotate(-8 120 134)"/>
+            </g>
+            <!-- 鮮紅漏斗狀花 -->
+            <g transform="translate(120,76)">
+              ${[0,72,144,216,288].map((a,i)=>`
+                <g transform="rotate(${a})">
+                  <path d="M0,0 C-18,-18 -20,-46 0,-52 C20,-46 18,-18 0,0 Z" fill="${i===0?'#B91C2E':'#DC2638'}" stroke="#941323" stroke-width="1"/>
+                </g>
+              `).join("")}
+              <!-- 上瓣深紅斑點 -->
+              <g fill="#5C0A15" opacity="0.8">
+                <circle cx="-4" cy="-24" r="2"/><circle cx="3" cy="-22" r="2"/><circle cx="-1" cy="-30" r="2.2"/><circle cx="6" cy="-32" r="1.8"/><circle cx="-6" cy="-36" r="1.8"/><circle cx="1" cy="-38" r="1.6"/>
+              </g>
+              <!-- 長雄蕊 -->
+              <path d="M0,0 Q14,-10 24,-22 M0,0 Q16,-2 28,-8 M0,0 Q12,6 22,8" stroke="#FCE7F3" stroke-width="1.6" fill="none"/>
+              <circle cx="24" cy="-22" r="2" fill="#4C0519"/>
+              <circle cx="28" cy="-8" r="2" fill="#4C0519"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#70585B">Rhododendron simsii</text>
+          </svg>`,
+
+        "polyspora-axillaris": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#EEF1EC"/>
+            <!-- 聚生革質葉及紅老葉 -->
+            <ellipse cx="64" cy="112" rx="34" ry="12" transform="rotate(-38 64 112)" fill="#2F6644"/>
+            <ellipse cx="176" cy="112" rx="34" ry="12" transform="rotate(38 176 112)" fill="#2F6644"/>
+            <ellipse cx="170" cy="134" rx="28" ry="10" transform="rotate(14 170 134)" fill="#B54434"/>
+            <ellipse cx="70" cy="132" rx="28" ry="10" transform="rotate(-14 70 132)" fill="#3F7A54"/>
+            <!-- 大頭茶白花金蕊 -->
+            <g transform="translate(120,78)">
+              ${[0,72,144,216,288].map(a=>`
+                <path d="M0,0 C-22,-14 -28,-46 0,-50 C28,-46 22,-14 0,0 Z" transform="rotate(${a})" fill="#FFFDF8" stroke="#D5D2C6" stroke-width="1.2"/>
+              `).join("")}
+              <circle cx="0" cy="0" r="18" fill="#F2B830"/>
+              ${Array.from({length:16},(_,i)=>{
+                const ang = i * 22.5 * Math.PI/180;
+                const r = i%2===0 ? 15 : 10;
+                return `<circle cx="${(Math.cos(ang)*r).toFixed(1)}" cy="${(Math.sin(ang)*r).toFixed(1)}" r="2.2" fill="#D48414"/>`;
+              }).join("")}
+              <circle cx="0" cy="0" r="5" fill="#C97014"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#536156">Polyspora axillaris</text>
+          </svg>`,
+
+        "camellia-crapnelliana": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F4EFEA"/>
+            <!-- 紅褐色樹皮背景意象 -->
+            <path d="M28,0 L56,0 L46,180 L18,180 Z" fill="#9E4B39" opacity="0.88"/>
+            <path d="M32,40 Q42,60 30,90" stroke="#783022" stroke-width="2" fill="none"/>
+            <!-- 粗糙球果 -->
+            <circle cx="176" cy="112" r="24" fill="#8C6E52" stroke="#5C4430" stroke-width="1.4"/>
+            <path d="M162,102 L166,106 M178,96 L180,102 M186,114 L190,118 M168,120 L172,126 M176,108 L182,110" stroke="#B89B7D" stroke-width="1.8" stroke-linecap="round"/>
+            <!-- 葉 -->
+            <ellipse cx="98" cy="128" rx="30" ry="13" transform="rotate(-24 98 128)" fill="#2D5E41"/>
+            <!-- 潔白山茶花 -->
+            <g transform="translate(114,74) scale(0.92)">
+              ${[0,60,120,180,240,300].map(a=>`
+                <path d="M0,0 C-18,-12 -24,-44 0,-48 C24,-44 18,-12 0,0 Z" transform="rotate(${a})" fill="#FFFFFF" stroke="#D1C7BE" stroke-width="1.1"/>
+              `).join("")}
+              <circle cx="0" cy="0" r="14" fill="#E8B238"/>
+              <circle cx="-6" cy="-5" r="2" fill="#B87616"/><circle cx="7" cy="-4" r="2" fill="#B87616"/><circle cx="0" cy="7" r="2" fill="#B87616"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#6F574F">Camellia crapnelliana</text>
+          </svg>`,
+
+        "ficus-microcarpa": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#EFF3EE"/>
+            <!-- 枝幹與下垂氣生根 -->
+            <path d="M22,68 Q110,48 216,74" stroke="#63584B" stroke-width="7" fill="none" stroke-linecap="round"/>
+            <g stroke="#8F7356" stroke-width="2" opacity="0.85">
+              <path d="M68,62 Q65,108 69,154"/><path d="M84,60 Q88,104 82,158"/><path d="M158,64 Q162,102 155,152"/><path d="M174,66 Q172,110 178,156"/>
+            </g>
+            <!-- 成對小隱頭果 -->
+            <circle cx="110" cy="84" r="6" fill="#6B8E4E"/><circle cx="122" cy="88" r="6" fill="#613659"/>
+            <!-- 細葉簇 -->
+            <g fill="#2C6949" stroke="#19422D" stroke-width="1">
+              <ellipse cx="52" cy="48" rx="18" ry="8" transform="rotate(-35 52 48)"/>
+              <ellipse cx="86" cy="40" rx="19" ry="9" transform="rotate(-12 86 40)"/>
+              <ellipse cx="122" cy="38" rx="18" ry="9" transform="rotate(15 122 38)"/>
+              <ellipse cx="158" cy="42" rx="19" ry="9" transform="rotate(-18 158 42)"/>
+              <ellipse cx="192" cy="54" rx="18" ry="8" transform="rotate(25 192 54)"/>
+              <ellipse cx="136" cy="64" rx="17" ry="8" transform="rotate(40 136 64)" fill="#3C825C"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#526155">Ficus microcarpa</text>
+          </svg>`,
+
+        "ficus-hispida": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#EFF2EC"/>
+            <!-- 樹枝 -->
+            <path d="M120,165 L120,24" stroke="#6B6251" stroke-width="9" stroke-linecap="round"/>
+            <!-- 對生大型卵圓葉 -->
+            <g fill="#3E7A4B" stroke="#224A2B" stroke-width="1.4">
+              <path d="M116,58 C78,24 38,38 38,58 C38,78 78,92 116,58 Z"/>
+              <path d="M124,58 C162,24 202,38 202,58 C202,78 162,92 124,58 Z"/>
+            </g>
+            <path d="M114,58 L46,58 M126,58 L194,58" stroke="#9AD0A4" stroke-width="1.2" opacity="0.7"/>
+            <!-- 幹生扁球形榕果成串 -->
+            <g stroke="#5C5343" stroke-width="2" fill="none">
+              <path d="M120,96 Q100,104 96,120"/><path d="M120,96 Q142,102 146,118"/><path d="M120,102 Q112,126 114,136"/>
+            </g>
+            <g fill="#7FA655" stroke="#4D6B2F" stroke-width="1.2">
+              <circle cx="96" cy="122" r="11"/><circle cx="146" cy="120" r="11"/><circle cx="114" cy="136" r="10"/><circle cx="132" cy="138" r="9"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#525F50">Ficus hispida</text>
+          </svg>`,
+
+        "heptapleurum-heptaphyllum": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#EFF3EE"/>
+            <!-- 掌狀複葉柄 -->
+            <path d="M120,162 L120,92" stroke="#537A48" stroke-width="4" stroke-linecap="round"/>
+            <!-- 輻射狀 7 枚小葉如鴨腳 -->
+            <g transform="translate(120,92)">
+              ${[-110,-72,-36,0,36,72,110].map(a=>`
+                <g transform="rotate(${a})">
+                  <line x1="0" y1="0" x2="0" y2="-22" stroke="#537A48" stroke-width="2"/>
+                  <ellipse cx="0" cy="-46" rx="11" ry="26" fill="#2F6E4C" stroke="#1A422C" stroke-width="1.2"/>
+                  <line x1="0" y1="-22" x2="0" y2="-68" stroke="#8BC2A0" stroke-width="0.9" opacity="0.7"/>
+                </g>
+              `).join("")}
+            </g>
+            <!-- 冬蜜黃白小花簇 -->
+            <g fill="#E9E09E" stroke="#C0B55E" stroke-width="0.8">
+              <circle cx="176" cy="40" r="4"/><circle cx="185" cy="36" r="3.5"/><circle cx="182" cy="46" r="3.5"/><circle cx="170" cy="48" r="3.5"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#506253">Heptapleurum heptaphyllum</text>
+          </svg>`,
+
+        "aquilaria-sinensis": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F3F2EB"/>
+            <path d="M58,150 Q118,96 184,38" stroke="#7A7267" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <!-- 細密平行脈卵形葉 -->
+            <g transform="translate(86,90) rotate(-32)">
+              <path d="M0,26 C-18,12 -18,-18 0,-34 C18,-18 18,12 0,26 Z" fill="#477A50" stroke="#264D2D" stroke-width="1.2"/>
+              <path d="M0,24 L0,-30 M-10,6 L10,-2 M-12,-4 L12,-12 M-10,-14 L10,-22" stroke="#9BD0A4" stroke-width="0.8" opacity="0.7"/>
+            </g>
+            <g transform="translate(132,56) rotate(24) scale(0.9)">
+              <path d="M0,26 C-18,12 -18,-18 0,-34 C18,-18 18,12 0,26 Z" fill="#538A5C" stroke="#264D2D" stroke-width="1.2"/>
+              <path d="M0,24 L0,-30 M-10,6 L10,-2 M-12,-4 L12,-12" stroke="#9BD0A4" stroke-width="0.8" opacity="0.7"/>
+            </g>
+            <!-- 梨形絨毛蒴果 -->
+            <g transform="translate(160,108)">
+              <path d="M0,-28 L0,-14" stroke="#6B6257" stroke-width="2"/>
+              <path d="M0,-14 C-16,-10 -20,16 -8,28 C-2,32 2,32 8,28 C20,16 16,-10 0,-14 Z" fill="#9BA86F" stroke="#5F6B3A" stroke-width="1.4"/>
+              <line x1="0" y1="-12" x2="0" y2="28" stroke="#6F7D47" stroke-width="1.2"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#636153">Aquilaria sinensis</text>
+          </svg>`,
+
+        "rhodomyrtus-tomentosa": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F5F0EE"/>
+            <!-- 三出脈對生葉 -->
+            <g transform="translate(68,112) rotate(-32)">
+              <ellipse cx="0" cy="0" rx="16" ry="30" fill="#3C7552" stroke="#224A32" stroke-width="1.2"/>
+              <path d="M0,28 L0,-28 M0,26 Q-12,0 0,-26 M0,26 Q12,0 0,-26" stroke="#A1D4B4" stroke-width="1" fill="none"/>
+            </g>
+            <!-- 紫黑壺形崗稔果 -->
+            <g transform="translate(174,116)">
+              <ellipse cx="0" cy="0" rx="12" ry="15" fill="#4E2549" stroke="#2E112B" stroke-width="1.2"/>
+              <path d="M-6,-14 L-3,-18 L0,-14 L3,-18 L6,-14" fill="none" stroke="#3D6B4A" stroke-width="1.5"/>
+            </g>
+            <!-- 粉紅五瓣繁蕊花 -->
+            <g transform="translate(122,74)">
+              ${[0,72,144,216,288].map(a=>`
+                <path d="M0,0 C-16,-14 -20,-42 0,-44 C20,-42 16,-14 0,0 Z" transform="rotate(${a})" fill="#ED98B7" stroke="#C9648B" stroke-width="1"/>
+              `).join("")}
+              <circle cx="0" cy="0" r="14" fill="#FCE7F0"/>
+              ${Array.from({length:14},(_,i)=>{
+                const ang = i*25.7*Math.PI/180;
+                return `<line x1="0" y1="0" x2="${(Math.cos(ang)*16).toFixed(1)}" y2="${(Math.sin(ang)*16).toFixed(1)}" stroke="#DB5D90" stroke-width="1.2"/><circle cx="${(Math.cos(ang)*16).toFixed(1)}" cy="${(Math.sin(ang)*16).toFixed(1)}" r="1.5" fill="#F0B838"/>`;
+              }).join("")}
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#6E5A62">Rhodomyrtus tomentosa</text>
+          </svg>`,
+
+        "wikstroemia-indica": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F6F2EC"/>
+            <!-- 暗紅強韌枝條 -->
+            <path d="M120,162 L120,42" stroke="#6E3B33" stroke-width="4" stroke-linecap="round"/>
+            <g fill="#427A59" stroke="#234D34" stroke-width="1.2">
+              <ellipse cx="86" cy="96" rx="22" ry="11" transform="rotate(-24 86 96)"/>
+              <ellipse cx="154" cy="96" rx="22" ry="11" transform="rotate(24 154 96)"/>
+              <ellipse cx="90" cy="126" rx="20" ry="10" transform="rotate(-14 90 126)"/>
+              <ellipse cx="150" cy="126" rx="20" ry="10" transform="rotate(14 150 126)"/>
+            </g>
+            <!-- 頂生黃綠四裂管狀花 -->
+            <g transform="translate(120,46)" fill="#C5CE5F" stroke="#7E8A29" stroke-width="0.9">
+              <ellipse cx="-14" cy="0" rx="5" ry="9" transform="rotate(-35 -14 0)"/>
+              <ellipse cx="14" cy="0" rx="5" ry="9" transform="rotate(35 14 0)"/>
+              <ellipse cx="0" cy="-10" rx="6" ry="10"/>
+            </g>
+            <!-- 鮮紅有毒卵果 -->
+            <g fill="#D9381E" stroke="#8F1E0C" stroke-width="1.2">
+              <ellipse cx="98" cy="70" rx="8" ry="11" transform="rotate(-18 98 70)"/>
+              <ellipse cx="142" cy="70" rx="8" ry="11" transform="rotate(18 142 70)"/>
+            </g>
+            <circle cx="95" cy="66" r="2.2" fill="#FF9E8A" opacity="0.8"/>
+            <circle cx="139" cy="66" r="2.2" fill="#FF9E8A" opacity="0.8"/>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#6F5B54">Wikstroemia indica</text>
+          </svg>`,
+
+        "scaevola-taccada": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#EDF3F2"/>
+            <!-- 肉質蓮座葉 -->
+            <g fill="#4E9465" stroke="#2D613F" stroke-width="1.2">
+              <ellipse cx="64" cy="116" rx="34" ry="16" transform="rotate(-24 64 116)"/>
+              <ellipse cx="176" cy="116" rx="34" ry="16" transform="rotate(24 176 116)"/>
+              <ellipse cx="120" cy="134" rx="22" ry="30"/>
+            </g>
+            <!-- 白核果 -->
+            <circle cx="164" cy="84" r="10" fill="#FFFFFF" stroke="#C5D1CD" stroke-width="1.3"/>
+            <!-- 經典「半邊扇形」白花 -->
+            <g transform="translate(116,84)">
+              ${[-70,-35,0,35,70].map(a=>`
+                <path d="M0,0 C-7,-16 -8,-38 0,-42 C8,-38 7,-16 0,0 Z" transform="rotate(${a})" fill="#FFFFFF" stroke="#BDC9C5" stroke-width="1.1"/>
+              `).join("")}
+              <circle cx="0" cy="0" r="6" fill="#E3D478"/>
+            </g>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#4C635E">Scaevola taccada</text>
+          </svg>`,
+
+        "centella-asiatica": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#EEF3EC"/>
+            <!-- 匍匐莖 -->
+            <path d="M22,138 Q80,144 126,136 T222,138" stroke="#6E9956" stroke-width="3" fill="none"/>
+            <!-- 圓腎形「崩大碗」葉 -->
+            ${[[76,84,1],[136,68,1.12],[182,92,0.8]].map(([x,y,s])=>`
+              <g transform="translate(${x},${y}) scale(${s})">
+                <line x1="0" y1="6" x2="0" y2="54" stroke="#658F4E" stroke-width="2.4"/>
+                <path d="M0,12 C-8,12 -14,22 -24,14 C-38,2 -34,-28 0,-30 C34,-28 38,2 24,14 C14,22 8,12 0,12 Z" fill="#4A8E50" stroke="#28592D" stroke-width="1.4"/>
+                <path d="M0,10 L0,-24 M0,6 L-18,-10 M0,6 L18,-10 M0,2 L-12,-20 M0,2 L12,-20" stroke="#A6D9A8" stroke-width="1" opacity="0.7"/>
+              </g>
+            `).join("")}
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#516350">Centella asiatica</text>
+          </svg>`,
+
+        "dicranopteris-pedata": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F0F3EB"/>
+            <!-- 多次 Y 型二叉分枝 -->
+            <g stroke="#5E4D37" stroke-width="3" fill="none" stroke-linecap="round">
+              <path d="M120,162 L120,106"/>
+              <path d="M120,106 L74,66"/>
+              <path d="M120,106 L166,66"/>
+              <path d="M74,66 L42,40"/><path d="M74,66 L94,34"/>
+              <path d="M166,66 L146,34"/><path d="M166,66 L198,40"/>
+            </g>
+            <!-- 梳齒狀羽片 -->
+            <g stroke="#3E7E48" stroke-width="4" stroke-linecap="round">
+              ${Array.from({length:7},(_,i)=>`<line x1="${46+i*6}" y1="${42+i*4}" x2="${38+i*6}" y2="${56+i*4}"/>`).join("")}
+              ${Array.from({length:7},(_,i)=>`<line x1="${194-i*6}" y1="${42+i*4}" x2="${202-i*6}" y2="${56+i*4}"/>`).join("")}
+              ${Array.from({length:6},(_,i)=>`<line x1="${88-i*4}" y1="${38+i*5}" x2="${74-i*4}" y2="${34+i*5}"/>`).join("")}
+              ${Array.from({length:6},(_,i)=>`<line x1="${152+i*4}" y1="${38+i*5}" x2="${166+i*4}" y2="${34+i*5}"/>`).join("")}
+            </g>
+            <!-- 托葉狀副羽片 -->
+            <circle cx="120" cy="106" r="3.5" fill="#7C5E3B"/>
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#54614F">Dicranopteris pedata</text>
+          </svg>`,
+
+        "sticherus-truncatus": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#EEF2EC"/>
+            <!-- 傘狀層疊主軸 -->
+            <path d="M120,162 L120,44" stroke="#7A523B" stroke-width="3.2" stroke-linecap="round"/>
+            <!-- 第一層與第二層對稱傘狀羽片 -->
+            ${[[120,66,46],[120,104,70]].map(([cx,cy,w])=>`
+              <g transform="translate(${cx},${cy})">
+                <path d="M0,0 L-${w}, -12 M0,0 L${w}, -12" stroke="#6B4C35" stroke-width="2.2"/>
+                <g fill="#4E8C62" stroke="#2D5E3C" stroke-width="0.6">
+                  ${Array.from({length:8},(_,i)=>{
+                    const ox = -10 - i*(w-8)/8;
+                    return `<rect x="${ox}" y="${-18-i*1}" width="5" height="20" rx="2" transform="rotate(-12 ${ox} -10)"/><rect x="${-ox-5}" y="${-18-i*1}" width="5" height="20" rx="2" transform="rotate(12 ${-ox} -10)"/>`;
+                  }).join("")}
+                </g>
+              </g>
+            `).join("")}
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#506253">Sticherus truncatus</text>
+          </svg>`,
+
+        "stachytarpheta-jamaicensis": `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F0EEF5"/>
+            <!-- 細長穗狀鼠尾花序 -->
+            <path d="M120,164 Q124,98 118,22" stroke="#4F704A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <!-- 對生鋸齒卵葉 -->
+            <path d="M120,126 C92,102 64,114 58,128 C78,144 102,140 120,126 Z" fill="#3C754F" stroke="#21472E" stroke-width="1.2"/>
+            <path d="M120,126 C148,102 176,114 182,128 C162,144 138,140 120,126 Z" fill="#3C754F" stroke="#21472E" stroke-width="1.2"/>
+            <!-- 藍紫色五裂小花沿穗綻放 -->
+            ${[[106,62,-22],[134,54,22],[108,82,-18],[132,76,20],[112,42,-15]].map(([x,y,r])=>`
+              <g transform="translate(${x},${y}) rotate(${r})">
+                ${[0,72,144,216,288].map(a=>`<circle cx="${Math.cos(a*Math.PI/180)*5.5}" cy="${Math.sin(a*Math.PI/180)*5.5}" r="4.2" fill="#5D4BB8"/>`).join("")}
+                <circle cx="0" cy="0" r="2.2" fill="#E6E1FF"/>
+              </g>
+            `).join("")}
+            <text x="14" y="168" font-family="serif" font-style="italic" font-size="10" fill="#59566B">Stachytarpheta jamaicensis</text>
+          </svg>`
+      };
+
+      // 若為動態 AI 辨識出之其他香港物種，產生優雅通用植物標本 SVG
+      if (!plates[plantId]) {
+        return `
+          <svg viewBox="0 0 240 180" class="${extraClass}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="240" height="180" fill="#F2EFE8"/>
+            <circle cx="120" cy="88" r="64" fill="#E4EFE8" opacity="0.7"/>
+            <path d="M120,148 Q116,96 126,38" stroke="#2D6A4F" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M121,110 C86,102 72,76 92,58 C108,68 118,90 121,110 Z" fill="#3E8260"/>
+            <path d="M121,92 C156,82 168,54 148,38 C132,50 124,72 121,92 Z" fill="#2D6A4F"/>
+            <circle cx="126" cy="36" r="10" fill="#E5C07B" opacity="0.9"/>
+            <text x="120" y="166" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#526155">可點選上方「生成生態參考圖」檢視實景寫真</text>
+          </svg>`;
+      }
+      return plates[plantId];
+    }
+
+    /**
+     * 將 SVG 轉換為可供 <img> 使用的 Blob URL（避免 base64 圖片字串限制與顯示模糊）
+     */
+    function getSampleSvgDataUri(plantId) {
+      const svgString = renderPlantSVG(plantId, "").trim();
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgString);
+    }
+
+    /**
+     * =========================================================================
+     * 3. Gemini API 工具函式（支援 GitHub Pages 自備金鑰與指數退避重試）
+     * =========================================================================
+     */
+    function getActiveApiKey() {
+      try {
+        const saved = (localStorage.getItem(STORAGE_KEY_API) || "").trim();
+        if (saved) return saved;
+      } catch (_) {}
+      return EMBEDDED_API_KEY;
+    }
+
+    function getModelConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_MODELS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            textModel: (parsed.textModel || "").trim() || DEFAULT_TEXT_MODEL,
+            imageModel: (parsed.imageModel || "").trim() || DEFAULT_IMAGE_MODEL
+          };
+        }
+      } catch (_) {}
+      return { textModel: DEFAULT_TEXT_MODEL, imageModel: DEFAULT_IMAGE_MODEL };
+    }
+
+    function isLikelyApiKeyError(err) {
+      const status = err?.status;
+      const msg = String(err?.message || "").toLowerCase();
+      return (
+        (status === 400 && (msg.includes("api key") || msg.includes("key not valid") || msg.includes("unregistered"))) ||
+        status === 401 ||
+        status === 403 ||
+        msg.includes("api_key_invalid") ||
+        msg.includes("api key not valid") ||
+        msg.includes("referer") ||
+        msg.includes("permission") ||
+        msg.includes("unregistered")
+      );
+    }
+
+    function translateApiError(err) {
+      const status = err?.status;
+      const msg = String(err?.message || "");
+      const lower = msg.toLowerCase();
+      if (status === 429 || lower.includes("quota") || lower.includes("rate limit")) {
+        return "已達到 API 呼叫次數上限或配額（HTTP 429），請稍候一分鐘再試，或檢查 Google AI Studio 配額。";
+      }
+      if (lower.includes("referer")) {
+        return "此 API Key 的「HTTP 參照網址限制」尚未允許目前的網址，請到 Google Cloud Console 加入你的 GitHub Pages 網域。";
+      }
+      if (isLikelyApiKeyError(err)) {
+        return "API Key 無效、已停用或沒有權限。請點選右上角「設定」檢查並重新測試金鑰。";
+      }
+      if (status === 404 || lower.includes("not found")) {
+        return "找不到所設定的 AI 模型名稱，請開啟「設定 → 進階設定」按「重設為預設模型」。";
+      }
+      return msg ? `連線失敗：${msg}` : "無法取得 AI 回應，請檢查網絡連線後再試。";
+    }
+
+    function requireApiKeyOrOpenSettings() {
+      if (getActiveApiKey()) return true;
+      showToast("請先在右上角「設定」輸入個人 Gemini API Key，才能使用 AI 辨認與問答功能。", "info");
+      openSettingsModal("請先貼上你的 Gemini API Key（可於上方連結免費申請），再按「測試連線並儲存」。", "info");
+      return false;
+    }
+
+    async function testApiKeyConnection(keyToTest, textModelOverride) {
+      const key = (keyToTest || "").trim();
+      if (!key) throw new Error("請先輸入 Gemini API Key。");
+      const model = (textModelOverride || getModelConfig().textModel).trim() || DEFAULT_TEXT_MODEL;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}?key=${encodeURIComponent(key)}`;
+      const res = await fetch(url, { method: "GET" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data?.error?.message || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    async function fetchWithBackoff(url, options, maxRetries = 3) {
+      let attempt = 0;
+      while (true) {
+        try {
+          const response = await fetch(url, options);
+          if (!response.ok && (response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+            const delay = Math.pow(2, attempt) * 1000;
+            attempt++;
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+          return response;
+        } catch (err) {
+          if (attempt >= maxRetries) throw err;
+          const delay = Math.pow(2, attempt) * 1000;
+          attempt++;
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+    }
+
+    /**
+     * 使用 gemini-3-flash-preview 辨認使用者拍攝或上載的香港植物相片
+     */
+    async function identifyPlantWithGemini(base64Data, mimeType, hintsText) {
+      const activeKey = getActiveApiKey();
+      const { textModel } = getModelConfig();
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent?key=${encodeURIComponent(activeKey)}`;
+
+      const systemPrompt = `你是一位資深的香港植物學家及自然生態導賞員，精通「柴娃娃植物網 (hkcww.org/hkplant)」、「香港植物標本室資料庫 (herbarium.gov.hk)」以及香港法例第96章《林區及郊區條例》附例《林務規例》與第586章《保護瀕危動植物物種條例》。
+請仔細分析使用者提供的植物相片（及任何補充線索），以香港慣用的繁體中文識別出最吻合的 1 至 3 個候選植物物種。
+若相片並非植物、過度模糊或完全無法辨認，請在 isPlant 欄位回傳 false 並在 note說明原因。
+務必對香港常見易混淆種（例如洋紫荊 vs 宮粉羊蹄甲、大頭茶 vs 紅皮糙果茶、芒萁 vs 假芒萁、天胡荽 vs 崩大碗等）作出精準鑑別提醒；對已知有毒物種（如了哥王、羊角拗、斷腸草等）必須清晰標註毒性警示。
+切勿捏造柴娃娃植物網之 readid 編號；如需對應本應用程式內建資料庫，請在 matchedLocalId 填入最接近的 id（例如 bauhinia-blakeana），若無則填空字串。`;
+
+      const userPrompt = `請辨識相片中的植物。${hintsText ? "\n使用者補充線索：" + hintsText : ""}
+可優先對照香港常見物種，並提供詳盡易懂的形態解說、香港分佈生境、花果期、保育狀態及毒性提示。`;
+
+      const payload = {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: userPrompt },
+              {
+                inlineData: {
+                  mimeType: mimeType || "image/jpeg",
+                  data: base64Data
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              isPlant: { type: "BOOLEAN" },
+              nonPlantReason: { type: "STRING" },
+              observedFeatures: {
+                type: "ARRAY",
+                items: { type: "STRING" }
+              },
+              candidates: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    matchedLocalId: { type: "STRING" },
+                    cnName: { type: "STRING" },
+                    enName: { type: "STRING" },
+                    scientificName: { type: "STRING" },
+                    family: { type: "STRING" },
+                    habit: { type: "STRING" },
+                    origin: { type: "STRING" },
+                    isNative: { type: "BOOLEAN" },
+                    isProtected: { type: "BOOLEAN" },
+                    protectionStatus: { type: "STRING" },
+                    isToxic: { type: "BOOLEAN" },
+                    toxicity: { type: "STRING" },
+                    confidence: { type: "NUMBER" },
+                    floweringPeriod: { type: "STRING" },
+                    fruitingPeriod: { type: "STRING" },
+                    description: { type: "STRING" },
+                    confusionNotes: { type: "STRING" },
+                    habitat: { type: "STRING" },
+                    notes: { type: "STRING" }
+                  },
+                  required: ["cnName", "scientificName", "family", "habit", "confidence", "description"]
+                }
+              }
+            },
+            required: ["isPlant", "candidates"]
+          }
+        }
+      };
+
+      const res = await fetchWithBackoff(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const err = new Error(errData?.error?.message || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        throw new Error("未能取得有效的植物分析內容。");
+      }
+      return JSON.parse(text);
+    }
+
+    /**
+     * 使用 gemini-3.1-flash-image 生成逼真生態參考照片／植物圖鑑寫真
+     */
+    async function generateBotanicalPhoto(plant, containerEl, labelEl, btnEl) {
+      const cacheKey = plant.scientificName || plant.cnName;
+      if (state.generatedRefImages[cacheKey]) {
+        containerEl.innerHTML = `<img src="${state.generatedRefImages[cacheKey]}" alt="${escapeHtml(plant.cnName)} 生態參考圖" class="w-full h-full object-cover animate-fade-up">`;
+        if (labelEl) labelEl.textContent = "AI 生態參考圖";
+        return;
+      }
+
+      if (!requireApiKeyOrOpenSettings()) return;
+
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.classList.add("opacity-50", "pointer-events-none");
+      }
+      containerEl.innerHTML = `
+        <div class="w-full h-full shimmer-bg flex flex-col items-center justify-center p-4 text-center">
+          <svg class="w-6 h-6 animate-spin text-pine-700 dark:text-pine-300 mb-2" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+          <p class="text-xs font-medium text-pine-800 dark:text-pine-200">正在繪製「${escapeHtml(plant.cnName)}」生態參考圖⋯</p>
+          <p class="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">需時約數秒</p>
+        </div>
+      `;
+
+      const prompt = `A crisp, authentic, natural daylight macro botanical field photograph of ${plant.scientificName} (${plant.enName || plant.cnName}) growing naturally in Hong Kong countryside/park habitat. Clearly showing its true characteristic leaves, leaf veins, and flowers or fruits (${plant.habit}, ${plant.floweringPeriod ? "blooming " + plant.floweringPeriod : ""}). Realistic photography, shallow depth of field, zero text, zero watermark, zero borders.`;
+
+      try {
+        const activeKey = getActiveApiKey();
+        const { imageModel } = getModelConfig();
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imageModel)}:generateContent?key=${encodeURIComponent(activeKey)}`;
+        const res = await fetchWithBackoff(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseModalities: ["IMAGE"],
+              imageConfig: { aspectRatio: "4:3" }
+            }
+          })
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          const err = new Error(errData?.error?.message || `HTTP ${res.status}`);
+          err.status = res.status;
+          throw err;
+        }
+
+        const result = await res.json();
+        const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+        if (!part || !part.inlineData?.data) {
+          throw new Error("未能產生參考圖片（目前模型可能暫未支援圖像輸出）。");
+        }
+
+        const dataUrl = `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`;
+        state.generatedRefImages[cacheKey] = dataUrl;
+        containerEl.innerHTML = `<img src="${dataUrl}" alt="${escapeHtml(plant.cnName)} AI 生態參考圖" class="w-full h-full object-cover animate-fade-up">`;
+        if (labelEl) labelEl.textContent = "AI 生態參考圖";
+        showToast("已生成生態參考圖！", "success");
+      } catch (err) {
+        const friendlyMsg = translateApiError(err);
+        const keyBtnHtml = isLikelyApiKeyError(err)
+          ? `<button onclick="openSettingsModal()" class="mt-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-semibold">設定 API Key</button>`
+          : "";
+        containerEl.innerHTML = `
+          <div class="w-full h-full flex flex-col items-center justify-center p-3 text-center">
+            ${renderPlantSVG(plant.matchedLocalId || plant.id, "w-full h-2/3")}
+            <p class="text-[10px] text-terracotta mt-1 line-clamp-2">${escapeHtml(friendlyMsg)}</p>
+            ${keyBtnHtml}
+          </div>
+        `;
+        showToast(friendlyMsg, "error");
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.classList.remove("opacity-50", "pointer-events-none");
+        }
+      }
+    }
+
+    /**
+     * 使用 gemini-3-flash-preview + Google Search Grounding 回答植物延伸問題
+     */
+    async function askBotanistWithSearch(plant, question) {
+      const activeKey = getActiveApiKey();
+      const { textModel } = getModelConfig();
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel)}:generateContent?key=${encodeURIComponent(activeKey)}`;
+      const systemPrompt = "你是熟悉香港植物生態的專家，請用簡潔清晰的香港繁體中文回答使用者對指定植物的提問，優先引用本地資料（如香港植物標本室、柴娃娃植物網、漁護署等）。涉及食用／藥用時必須提醒安全風險，涉及受保護物種時提醒切勿採摘。回答請控制在 120 至 220 字左右。";
+      const userQuery = `植物：${plant.cnName}（學名：${plant.scientificName}，科名：${plant.family}）\n問題：${question}`;
+
+      const res = await fetchWithBackoff(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ parts: [{ text: userQuery }] }],
+          tools: [{ google_search: {} }]
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const err = new Error(errData?.error?.message || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+
+      const result = await res.json();
+      const candidate = result?.candidates?.[0];
+      const text = candidate?.content?.parts?.[0]?.text || "抱歉，暫時未能取得解答，請稍後再試。";
+      const sources = (candidate?.groundingMetadata?.groundingAttributions || [])
+        .map(a => ({ uri: a.web?.uri, title: a.web?.title }))
+        .filter(s => s.uri && s.title)
+        .slice(0, 4);
+
+      return { text, sources };
+    }
+
+    /**
+     * =========================================================================
+     * 4. 相機控制與相片處理管線
+     * =========================================================================
+     */
+    async function startCamera() {
+      stopCamera();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("目前裝置或瀏覽器不支援即時鏡頭，請改用「上載植物相片」。", "error");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: state.facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        });
+        state.cameraStream = stream;
+        const videoEl = document.getElementById("camera-video");
+        videoEl.srcObject = stream;
+
+        setStage("camera");
+        document.getElementById("controls-default").classList.add("hidden");
+        document.getElementById("controls-camera").classList.remove("hidden");
+        document.getElementById("analyze-btn").classList.add("hidden");
+      } catch (err) {
+        showToast("未能開啟即時鏡頭（可能未授權或受瀏覽器限制），請改用「手機直開原生相機」或「上載植物相片」。", "error");
+      }
+    }
+
+    function stopCamera() {
+      if (state.cameraStream) {
+        state.cameraStream.getTracks().forEach(track => track.stop());
+        state.cameraStream = null;
+      }
+      const videoEl = document.getElementById("camera-video");
+      if (videoEl) videoEl.srcObject = null;
+      document.getElementById("controls-camera").classList.add("hidden");
+      document.getElementById("controls-default").classList.remove("hidden");
+      if (state.currentImageDataUrl) {
+        setStage("preview");
+      } else {
+        setStage("idle");
+      }
+    }
+
+    async function switchCameraFacing() {
+      state.facingMode = state.facingMode === "environment" ? "user" : "environment";
+      await startCamera();
+    }
+
+    function captureSnapshot() {
+      const videoEl = document.getElementById("camera-video");
+      if (!videoEl || !videoEl.videoWidth) {
+        showToast("相機畫面尚未就緒，請稍候再拍。", "error");
+        return;
+      }
+      try { navigator.vibrate?.(25); } catch (_) {}
+
+      const canvas = document.createElement("canvas");
+      const maxDim = 1024;
+      let { videoWidth: w, videoHeight: h } = videoEl;
+      if (Math.max(w, h) > maxDim) {
+        const ratio = maxDim / Math.max(w, h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(videoEl, 0, 0, w, h);
+
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      stopCamera();
+      loadImageIntoPreview(dataUrl, "image/jpeg", null);
+      triggerIdentifyCurrentImage();
+    }
+
+    function handleFileInput(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      processUploadedFile(file);
+      event.target.value = ""; // 容許重選相同檔案
+    }
+
+    function processUploadedFile(file) {
+      if (!file.type.startsWith("image/")) {
+        showToast("請選擇有效的圖片檔案（JPG、PNG 或 WebP）。", "error");
+        return;
+      }
+      stopCamera();
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          // 壓縮過大相片以提升辨識速度及減少日誌佔用空間
+          const canvas = document.createElement("canvas");
+          const maxDim = 1024;
+          let { width: w, height: h } = img;
+          if (Math.max(w, h) > maxDim) {
+            const ratio = maxDim / Math.max(w, h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+          loadImageIntoPreview(dataUrl, "image/jpeg", null);
+          triggerIdentifyCurrentImage();
+        };
+        img.onerror = () => showToast("圖片讀取失敗，請更換檔案。", "error");
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function loadImageIntoPreview(dataUrl, mimeType, samplePlantId) {
+      state.currentImageDataUrl = dataUrl;
+      state.currentMimeType = mimeType;
+      state.currentImageBase64 = dataUrl.split(",")[1] || "";
+      state.currentSamplePlantId = samplePlantId;
+
+      document.getElementById("preview-img").src = dataUrl;
+      setStage("preview");
+      document.getElementById("analyze-btn").classList.remove("hidden");
+    }
+
+    function setStage(stageName) {
+      document.getElementById("stage-idle").classList.toggle("hidden", stageName !== "idle");
+      document.getElementById("stage-camera").classList.toggle("hidden", stageName !== "camera");
+      document.getElementById("stage-preview").classList.toggle("hidden", stageName !== "preview");
+    }
+
+    function resetCapture() {
+      stopCamera();
+      state.currentImageDataUrl = null;
+      state.currentImageBase64 = null;
+      state.currentSamplePlantId = null;
+      document.getElementById("preview-img").src = "";
+      document.getElementById("analyze-btn").classList.add("hidden");
+      setStage("idle");
+      showResultPanel("placeholder");
+    }
+
+    /**
+     * 點選內置香港標本直接體驗完整辨識與解說介面
+     */
+    function testWithSamplePlant(plantId) {
+      const plant = HK_PLANTS.find(p => p.id === plantId);
+      if (!plant) return;
+      stopCamera();
+      const svgUri = getSampleSvgDataUri(plantId);
+      loadImageIntoPreview(svgUri, "image/svg+xml", plantId);
+
+      // 短暫掃描動畫增強互動感
+      const overlay = document.getElementById("scanning-overlay");
+      document.getElementById("scanning-text").textContent = `正在載入「${plant.cnName}」圖鑑特徵⋯`;
+      overlay.classList.remove("hidden");
+      showResultPanel("loading");
+
+      setTimeout(() => {
+        overlay.classList.add("hidden");
+        // 為示範找出 1 個易混淆的香港候選物種作比較展示
+        const related = HK_PLANTS.filter(p => p.id !== plant.id && (p.habit === plant.habit || p.family === plant.family)).slice(0, 1);
+        const candidates = [
+          { ...plant, matchedLocalId: plant.id, confidence: 98 },
+          ...related.map(r => ({ ...r, matchedLocalId: r.id, confidence: 46 }))
+        ];
+        state.currentCandidates = candidates;
+        state.activeCandidateIdx = 0;
+        renderIdentificationResult(candidates, plant.observedDefault || [], true);
+        showToast(`已完成香港標本「${plant.cnName}」辨識示範`, "success");
+      }, 650);
+    }
+
+    /**
+     * 觸發辨認目前載入的圖片
+     */
+    async function triggerIdentifyCurrentImage() {
+      if (state.currentSamplePlantId) {
+        testWithSamplePlant(state.currentSamplePlantId);
+        return;
+      }
+      if (!state.currentImageBase64) {
+        showToast("請先拍攝或上載一張植物相片。", "error");
+        return;
+      }
+      if (!requireApiKeyOrOpenSettings()) return;
+
+      const part = document.getElementById("hint-part").value;
+      const habit = document.getElementById("hint-habit").value;
+      const habitat = document.getElementById("hint-habitat").value;
+      const hintsArr = [];
+      if (part) hintsArr.push(`拍攝部位：${part}`);
+      if (habit) hintsArr.push(`生長習性：${habit}`);
+      if (habitat) hintsArr.push(`發現生境：${habitat}`);
+
+      const overlay = document.getElementById("scanning-overlay");
+      document.getElementById("scanning-text").textContent = "AI 正在解析葉形、花瓣與香港植物特徵⋯";
+      overlay.classList.remove("hidden");
+      document.getElementById("analyze-btn").disabled = true;
+      showResultPanel("loading");
+
+      try {
+        const result = await identifyPlantWithGemini(
+          state.currentImageBase64,
+          state.currentMimeType,
+          hintsArr.join("；")
+        );
+
+        if (!result.isPlant || !result.candidates || result.candidates.length === 0) {
+          document.getElementById("result-error-settings-btn").classList.add("hidden");
+          document.getElementById("result-error-title").textContent = "未能確認相片中的植物";
+          document.getElementById("result-error-desc").textContent =
+            result.nonPlantReason || "相片似乎未清楚顯示植物的特徵部位。請嘗試走近對焦花朵、葉面或果實後重新拍攝。";
+          showResultPanel("error");
+          return;
+        }
+
+        // 若 AI 匹配到內置資料庫 ID，補充已知精準 hkcwwId 連結
+        const enriched = result.candidates.map(c => {
+          const local = HK_PLANTS.find(p => p.id === c.matchedLocalId || p.scientificName.toLowerCase() === (c.scientificName || "").toLowerCase());
+          return local
+            ? { ...local, ...c, matchedLocalId: local.id, hkcwwId: local.hkcwwId }
+            : { ...c, hkcwwId: null };
+        });
+
+        state.currentCandidates = enriched;
+        state.activeCandidateIdx = 0;
+        renderIdentificationResult(enriched, result.observedFeatures || [], false);
+        showToast(`辨識完成！最吻合：${enriched[0].cnName}`, "success");
+      } catch (err) {
+        console.error(err);
+        const keyIssue = isLikelyApiKeyError(err);
+        document.getElementById("result-error-settings-btn").classList.toggle("hidden", !keyIssue);
+        document.getElementById("result-error-title").textContent = keyIssue ? "需要檢查 API 金鑰設定" : "辨識服務暫時無法連線";
+        document.getElementById("result-error-desc").textContent = translateApiError(err);
+        showResultPanel("error");
+      } finally {
+        overlay.classList.add("hidden");
+        document.getElementById("analyze-btn").disabled = false;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. 渲染辨識結果卡片與候選物種切換
+     * =========================================================================
+     */
+    function showResultPanel(mode) {
+      document.getElementById("result-placeholder").classList.toggle("hidden", mode !== "placeholder");
+      document.getElementById("result-loading").classList.toggle("hidden", mode !== "loading");
+      document.getElementById("result-error").classList.toggle("hidden", mode !== "error");
+      document.getElementById("result-content").classList.toggle("hidden", mode !== "content");
+    }
+
+    function renderIdentificationResult(candidates, observedFeatures, isSample) {
+      showResultPanel("content");
+
+      // 渲染候選切換頁籤
+      const tabsWrap = document.getElementById("candidate-tabs-wrap");
+      if (candidates.length > 1) {
+        tabsWrap.classList.remove("hidden");
+        tabsWrap.innerHTML = candidates.map((c, idx) => `
+          <button onclick="selectCandidate(${idx})" class="px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 ${
+            idx === state.activeCandidateIdx
+              ? "bg-pine-700 text-white shadow-sm"
+              : "bg-linen dark:bg-[#131C18] text-stone-600 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-[#1F2C26]"
+          }">
+            <span>${idx === 0 ? "最吻合" : "似近似種"} · ${escapeHtml(c.cnName)}</span>
+            <span class="opacity-80 text-[10px]">${Math.round(c.confidence || 0)}%</span>
+          </button>
+        `).join("");
+      } else {
+        tabsWrap.classList.add("hidden");
+      }
+
+      // 觀察到的特徵標籤
+      const obsWrap = document.getElementById("res-observed-wrap");
+      const obsTags = document.getElementById("res-observed-tags");
+      if (observedFeatures && observedFeatures.length > 0) {
+        obsWrap.classList.remove("hidden");
+        obsTags.innerHTML = observedFeatures.map(f => `
+          <span class="px-2.5 py-1 rounded-full text-xs bg-pine-50 dark:bg-pine-900/40 text-pine-800 dark:text-pine-200 border border-pine-200/60 dark:border-pine-800/60">✓ ${escapeHtml(f)}</span>
+        `).join("");
+      } else {
+        obsWrap.classList.add("hidden");
+      }
+
+      // 顯示目前選中候選者細節
+      const plant = candidates[state.activeCandidateIdx];
+      if (!plant) return;
+
+      document.getElementById("res-match-badge").textContent = `吻合度 ${Math.round(plant.confidence || 85)}%`;
+      document.getElementById("res-origin-badge").textContent = plant.origin || (plant.isNative ? "香港原生" : "外來／栽培");
+      document.getElementById("res-habit-badge").textContent = plant.habit || "植物";
+      document.getElementById("res-cn-name").textContent = plant.cnName;
+      document.getElementById("res-sci-name").textContent = plant.scientificName || "";
+      document.getElementById("res-en-name").textContent = plant.enName || "";
+
+      document.getElementById("res-family").textContent = plant.family || "—";
+      document.getElementById("res-flowering").textContent = plant.floweringPeriod || "視乎生境";
+      document.getElementById("res-fruiting").textContent = plant.fruitingPeriod || "視乎生境";
+      document.getElementById("res-protection").textContent = plant.protectionStatus || "一般植物";
+
+      document.getElementById("res-description").textContent = plant.description || "暫無詳細解說。";
+      document.getElementById("res-confusion").textContent = plant.confusionNotes || "建議配合葉序、花瓣數及果實結構與香港植物標本室紀錄覆核。";
+      document.getElementById("res-habitat").textContent = plant.habitat || "香港市區公園或郊野林緣。";
+      document.getElementById("res-notes").textContent = plant.notes || "只影不採，共同愛護香港自然生態。";
+
+      // 警示橫幅（保育／毒性）
+      const alertsEl = document.getElementById("res-alerts");
+      const alerts = [];
+      if (plant.isToxic) {
+        alerts.push(`<div class="px-4 py-2.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-xs sm:text-sm text-terracotta dark:text-red-200 font-medium flex items-start gap-2"><span>⚠️</span><span><strong>毒性警示：</strong>${escapeHtml(plant.toxicity || "此植物可能具毒性，切勿觸碰汁液或誤食。")}</span></div>`);
+      }
+      if (plant.isProtected) {
+        alerts.push(`<div class="px-4 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 text-xs sm:text-sm text-amber-900 dark:text-amber-200 font-medium flex items-start gap-2"><span>🛡️</span><span><strong>重點受保護物種：</strong>${escapeHtml(plant.protectionStatus || "受香港法例第96章保護，嚴禁採摘、管有或損毀。")}</span></div>`);
+      }
+      if (alerts.length) {
+        alertsEl.classList.remove("hidden");
+        alertsEl.innerHTML = alerts.join("");
+      } else {
+        alertsEl.classList.add("hidden");
+      }
+
+      // 影像對照區
+      document.getElementById("res-source-tag").textContent = isSample ? "內置示範標本" : "你拍攝／上載";
+      document.getElementById("res-user-photo").src = state.currentImageDataUrl || getSampleSvgDataUri(plant.matchedLocalId);
+
+      const refMediaEl = document.getElementById("res-ref-media");
+      const refLabelEl = document.getElementById("res-ref-label");
+      const cacheKey = plant.scientificName || plant.cnName;
+      if (state.generatedRefImages[cacheKey]) {
+        refMediaEl.innerHTML = `<img src="${state.generatedRefImages[cacheKey]}" alt="${escapeHtml(plant.cnName)}" class="w-full h-full object-cover">`;
+        refLabelEl.textContent = "AI 生態參考圖";
+      } else {
+        refMediaEl.innerHTML = renderPlantSVG(plant.matchedLocalId || plant.id, "w-full h-full");
+        refLabelEl.textContent = plant.matchedLocalId ? "科學標本插畫" : "通用植物示意";
+      }
+
+      // 外部核實連結：有核實 ID 則直連 readid.php，否則提供安全檢索連結
+      const hkcwwLink = document.getElementById("res-hkcww-link");
+      if (plant.hkcwwId) {
+        hkcwwLink.href = `https://www.hkcww.org/hkplant/readid.php?id=${plant.hkcwwId}`;
+        hkcwwLink.firstChild.textContent = `柴娃娃植物網 (#${plant.hkcwwId}) `;
+      } else {
+        hkcwwLink.href = `https://www.google.com/search?q=${encodeURIComponent(`site:hkcww.org/hkplant ${plant.cnName}`)}`;
+        hkcwwLink.firstChild.textContent = "在柴娃娃植物網搜尋 ";
+      }
+      document.getElementById("res-herbarium-link").href = `https://www.google.com/search?q=${encodeURIComponent(`site:herbarium.gov.hk ${plant.scientificName || plant.cnName}`)}`;
+      document.getElementById("res-img-search-link").href = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${plant.cnName} ${plant.scientificName || ""} 香港`)}`;
+
+      // 重設問答區與儲存表單
+      document.getElementById("botanist-answer-box").classList.add("hidden");
+      document.getElementById("save-log-drawer").classList.add("hidden");
+
+      // 在流動裝置上柔和捲動到結果處
+      if (window.innerWidth < 1024) {
+        document.getElementById("result-content").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    function selectCandidate(idx) {
+      state.activeCandidateIdx = idx;
+      renderIdentificationResult(state.currentCandidates, [], Boolean(state.currentSamplePlantId));
+    }
+
+    function generateReferencePhotoForCurrent() {
+      const plant = state.currentCandidates[state.activeCandidateIdx];
+      if (!plant) return;
+      generateBotanicalPhoto(
+        plant,
+        document.getElementById("res-ref-media"),
+        document.getElementById("res-ref-label"),
+        document.getElementById("gen-ref-img-btn")
+      );
+    }
+
+    async function askQuickBotanist(question) {
+      document.getElementById("botanist-input").value = question;
+      await runBotanistQuestion(question);
+    }
+
+    async function handleBotanistSubmit(e) {
+      e.preventDefault();
+      const q = document.getElementById("botanist-input").value.trim();
+      if (!q) return;
+      await runBotanistQuestion(q);
+    }
+
+    async function runBotanistQuestion(question) {
+      const plant = state.currentCandidates[state.activeCandidateIdx];
+      if (!plant) return;
+      if (!requireApiKeyOrOpenSettings()) return;
+      const box = document.getElementById("botanist-answer-box");
+      const btn = document.getElementById("botanist-send-btn");
+      btn.disabled = true;
+      box.classList.remove("hidden");
+      box.innerHTML = `<span class="inline-flex items-center gap-2 text-xs text-pine-700 dark:text-pine-300"><svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>正在搜尋香港植物文獻核實⋯</span>`;
+
+      try {
+        const { text, sources } = await askBotanistWithSearch(plant, question);
+        let sourcesHtml = "";
+        if (sources.length) {
+          sourcesHtml = `
+            <div class="pt-2 mt-2 border-t border-stone-200/70 dark:border-herbarium-border flex flex-wrap gap-1.5 items-center">
+              <span class="text-[11px] text-stone-400">參考來源：</span>
+              ${sources.map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-pine-700 dark:text-pine-300 hover:underline bg-white dark:bg-herbarium-card px-2 py-0.5 rounded-lg border border-stone-200/80 dark:border-herbarium-border truncate max-w-[180px]">${escapeHtml(s.title)}</a>`).join("")}
+            </div>
+          `;
+        }
+        box.innerHTML = `<p class="whitespace-pre-line">${escapeHtml(text)}</p>${sourcesHtml}`;
+      } catch (err) {
+        const keyBtn = isLikelyApiKeyError(err)
+          ? ` <button onclick="openSettingsModal()" class="underline font-semibold text-amber-700 dark:text-amber-300">點此設定 API Key</button>`
+          : "";
+        box.innerHTML = `<p class="text-xs text-terracotta">${escapeHtml(translateApiError(err))}${keyBtn}</p>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function copyResultSummary() {
+      const plant = state.currentCandidates[state.activeCandidateIdx];
+      if (!plant) return;
+      const summary = [
+        `【柴娃娃 · 草木識 — 植物辨識紀錄】`,
+        `中文名：${plant.cnName}`,
+        `英文名：${plant.enName || "—"}`,
+        `學名：${plant.scientificName || "—"}`,
+        `科名：${plant.family || "—"}`,
+        `習性：${plant.habit || "—"}｜來源：${plant.origin || "—"}`,
+        `花期：${plant.floweringPeriod || "—"}｜果期：${plant.fruitingPeriod || "—"}`,
+        `保護狀態：${plant.protectionStatus || "—"}`,
+        plant.isToxic ? `毒性提示：${plant.toxicity}` : null,
+        `形態解說：${plant.description}`,
+        `辨認貼士：${plant.confusionNotes || "—"}`
+      ].filter(Boolean).join("\n");
+
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = summary;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("已複製植物資料到剪貼簿！", "success");
+      } catch (_) {
+        showToast("複製失敗，請手動選取文字複製。", "error");
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. 分頁二：特徵檢索圖鑑渲染與詳情彈窗
+     * =========================================================================
+     */
+    function initGuideFilters() {
+      const habits = ["全部", "喬木", "灌木", "草本", "蕨類"];
+      const colors = [
+        { label: "全部", dot: null },
+        { label: "紅粉", dot: "bg-rose-500" },
+        { label: "黃橙", dot: "bg-amber-400" },
+        { label: "紫", dot: "bg-indigo-500" },
+        { label: "白綠", dot: "bg-stone-100 border border-stone-300" },
+        { label: "無顯花", dot: "bg-emerald-700" }
+      ];
+      const traits = ["全部", "原生", "受保護", "有毒警示"];
+
+      document.getElementById("filter-habit-group").innerHTML = habits.map(h => `
+        <button onclick="setGuideFilter('habit','${h}')" data-filter-habit="${h}" class="px-3 py-1.5 rounded-full whitespace-nowrap font-medium border transition">${h}</button>
+      `).join("");
+
+      document.getElementById("filter-color-group").innerHTML = colors.map(c => `
+        <button onclick="setGuideFilter('color','${c.label}')" data-filter-color="${c.label}" class="px-3 py-1.5 rounded-full whitespace-nowrap font-medium border flex items-center gap-1.5 transition">
+          ${c.dot ? `<span class="w-2.5 h-2.5 rounded-full ${c.dot}"></span>` : ""}${c.label}
+        </button>
+      `).join("");
+
+      document.getElementById("filter-trait-group").innerHTML = traits.map(t => `
+        <button onclick="setGuideFilter('trait','${t}')" data-filter-trait="${t}" class="px-3 py-1.5 rounded-full whitespace-nowrap font-medium border transition">${t}</button>
+      `).join("");
+
+      updateFilterChipStyles();
+    }
+
+    function setGuideFilter(key, value) {
+      state.filters[key] = value;
+      updateFilterChipStyles();
+      renderGuideGrid();
+    }
+
+    function resetGuideFilters() {
+      state.filters = { habit: "全部", color: "全部", trait: "全部" };
+      document.getElementById("guide-search").value = "";
+      updateFilterChipStyles();
+      renderGuideGrid();
+    }
+
+    function updateFilterChipStyles() {
+      const activeCls = "bg-pine-700 text-white border-pine-700 shadow-xs";
+      const idleCls = "bg-linen dark:bg-[#131C18] text-stone-600 dark:text-stone-300 border-stone-200 dark:border-herbarium-border hover:border-pine-500/50";
+
+      document.querySelectorAll("[data-filter-habit]").forEach(btn => {
+        btn.className = `px-3 py-1.5 rounded-full whitespace-nowrap font-medium border transition ${btn.dataset.filterHabit === state.filters.habit ? activeCls : idleCls}`;
+      });
+      document.querySelectorAll("[data-filter-color]").forEach(btn => {
+        btn.className = `px-3 py-1.5 rounded-full whitespace-nowrap font-medium border flex items-center gap-1.5 transition ${btn.dataset.filterColor === state.filters.color ? activeCls : idleCls}`;
+      });
+      document.querySelectorAll("[data-filter-trait]").forEach(btn => {
+        btn.className = `px-3 py-1.5 rounded-full whitespace-nowrap font-medium border transition ${btn.dataset.filterTrait === state.filters.trait ? activeCls : idleCls}`;
+      });
+    }
+
+    function renderGuideGrid() {
+      const q = (document.getElementById("guide-search").value || "").trim().toLowerCase();
+      const filtered = HK_PLANTS.filter(p => {
+        if (state.filters.habit !== "全部" && p.habit !== state.filters.habit) return false;
+        if (state.filters.color !== "全部" && p.flowerColor !== state.filters.color) return false;
+        if (state.filters.trait === "原生" && !p.isNative) return false;
+        if (state.filters.trait === "受保護" && !p.isProtected) return false;
+        if (state.filters.trait === "有毒警示" && !p.isToxic) return false;
+        if (q) {
+          const hay = `${p.cnName} ${p.enName} ${p.scientificName} ${p.family} ${p.description} ${p.habitat}`.toLowerCase();
+          return hay.includes(q);
+        }
+        return true;
+      });
+
+      document.getElementById("guide-count-label").textContent = `顯示 ${filtered.length} / ${HK_PLANTS.length} 種收錄植物`;
+      const grid = document.getElementById("guide-grid");
+      const empty = document.getElementById("guide-empty");
+
+      if (!filtered.length) {
+        grid.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+
+      empty.classList.add("hidden");
+      grid.innerHTML = filtered.map(p => `
+        <article onclick="openDetailModal('${p.id}')" class="bg-white dark:bg-herbarium-card rounded-3xl border border-stone-200/90 dark:border-herbarium-border overflow-hidden shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
+          <div class="relative aspect-[4/3] bg-[#F2EFE8] dark:bg-[#141D19] overflow-hidden border-b border-stone-100 dark:border-herbarium-border">
+            ${state.generatedRefImages[p.scientificName]
+              ? `<img src="${state.generatedRefImages[p.scientificName]}" alt="${escapeHtml(p.cnName)}" class="w-full h-full object-cover">`
+              : renderPlantSVG(p.id, "w-full h-full")}
+            <div class="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/90 dark:bg-black/60 text-pine-800 dark:text-pine-200 backdrop-blur-xs shadow-xs">${escapeHtml(p.habit)}</span>
+              ${p.isProtected ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100/95 text-amber-900">受保護</span>` : ""}
+              ${p.isToxic ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100/95 text-red-900">有毒警示</span>` : ""}
+            </div>
+          </div>
+          <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-baseline justify-between gap-2">
+                <h3 class="font-serif text-lg font-bold text-stone-900 dark:text-stone-50">${escapeHtml(p.cnName)}</h3>
+                <span class="text-[11px] text-stone-400 shrink-0">${p.isNative ? "原生" : "外來／栽培"}</span>
+              </div>
+              <p class="font-latin italic text-sm text-pine-700 dark:text-pine-300 leading-tight">${escapeHtml(p.scientificName)}</p>
+              <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 line-clamp-2 leading-relaxed">${escapeHtml(p.description)}</p>
+            </div>
+            <div class="pt-2 border-t border-stone-100 dark:border-herbarium-border flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
+              <span>${escapeHtml(p.family.split(" ")[0])}</span>
+              <span>花期：${escapeHtml(p.floweringPeriod)}</span>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function openDetailModal(plantId) {
+      const p = HK_PLANTS.find(item => item.id === plantId);
+      if (!p) return;
+
+      const hkcwwUrl = p.hkcwwId
+        ? `https://www.hkcww.org/hkplant/readid.php?id=${p.hkcwwId}`
+        : `https://www.google.com/search?q=${encodeURIComponent(`site:hkcww.org/hkplant ${p.cnName}`)}`;
+
+      document.getElementById("detail-modal-body").innerHTML = `
+        <div class="rounded-2xl border border-stone-200 dark:border-herbarium-border overflow-hidden bg-[#F2EFE8] dark:bg-[#141D19]">
+          <div class="px-3 py-1.5 bg-parchment/80 dark:bg-[#1D2824] border-b border-stone-200/70 dark:border-herbarium-border flex items-center justify-between text-[11px]">
+            <span id="modal-ref-label" class="font-medium text-stone-600 dark:text-stone-300">${state.generatedRefImages[p.scientificName] ? "AI 生態參考圖" : "科學標本插畫"}</span>
+            <button id="modal-gen-btn" onclick="generateModalPhoto('${p.id}')" class="font-semibold text-pine-700 dark:text-pine-300 hover:underline">✨ 生成生態參考相片</button>
+          </div>
+          <div id="modal-ref-media" class="aspect-[16/10] w-full flex items-center justify-center overflow-hidden">
+            ${state.generatedRefImages[p.scientificName]
+              ? `<img src="${state.generatedRefImages[p.scientificName]}" alt="${escapeHtml(p.cnName)}" class="w-full h-full object-cover">`
+              : renderPlantSVG(p.id, "w-full h-full")}
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex flex-wrap gap-1.5 mb-1">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-pine-100 dark:bg-pine-900/60 text-pine-800 dark:text-pine-100">${escapeHtml(p.habit)}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">${escapeHtml(p.origin)}</span>
+            ${p.isProtected ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900">重點受保護</span>` : ""}
+            ${p.isToxic ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-900">有毒警示</span>` : ""}
+          </div>
+          <h3 class="font-serif text-2xl font-bold text-stone-900 dark:text-white">${escapeHtml(p.cnName)}</h3>
+          <p class="font-latin italic text-lg text-pine-700 dark:text-pine-300">${escapeHtml(p.scientificName)} <span class="font-sans not-italic text-sm text-stone-500 dark:text-stone-400">· ${escapeHtml(p.enName)}</span></p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border"><p class="text-stone-400 text-[10px]">科名</p><p class="font-semibold mt-0.5">${escapeHtml(p.family)}</p></div>
+          <div class="p-2.5 rounded-xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border"><p class="text-stone-400 text-[10px]">花期</p><p class="font-semibold mt-0.5">${escapeHtml(p.floweringPeriod)}</p></div>
+          <div class="p-2.5 rounded-xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border"><p class="text-stone-400 text-[10px]">果期</p><p class="font-semibold mt-0.5">${escapeHtml(p.fruitingPeriod)}</p></div>
+          <div class="p-2.5 rounded-xl bg-linen dark:bg-[#131C18] border border-stone-200/70 dark:border-herbarium-border"><p class="text-stone-400 text-[10px]">法例狀態</p><p class="font-semibold mt-0.5">${p.isProtected ? "受法例嚴格保護" : "一般保護／栽培"}</p></div>
+        </div>
+
+        ${p.isToxic ? `<div class="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-terracotta dark:text-red-200 font-medium">${escapeHtml(p.toxicity)}</div>` : ""}
+
+        <div class="space-y-3 text-sm text-stone-700 dark:text-stone-300 leading-relaxed">
+          <div><h4 class="font-bold text-xs text-pine-800 dark:text-pine-200 mb-1">形態特徵</h4><p>${escapeHtml(p.description)}</p></div>
+          <div><h4 class="font-bold text-xs text-pine-800 dark:text-pine-200 mb-1">易混淆種與辨認貼士</h4><p>${escapeHtml(p.confusionNotes)}</p></div>
+          <div><h4 class="font-bold text-xs text-pine-800 dark:text-pine-200 mb-1">香港分佈與生境</h4><p>${escapeHtml(p.habitat)}</p></div>
+          <div><h4 class="font-bold text-xs text-stone-500 dark:text-stone-400 mb-1">補充資料</h4><p class="text-xs">${escapeHtml(p.notes)}</p></div>
+        </div>
+
+        <div class="pt-3 border-t border-stone-100 dark:border-herbarium-border flex flex-wrap justify-between gap-2">
+          <div class="flex gap-2">
+            <a href="${hkcwwUrl}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-parchment dark:bg-[#22302A] text-stone-700 dark:text-stone-200 text-xs font-semibold">${p.hkcwwId ? `柴娃娃植物網 (#${p.hkcwwId})` : "柴娃娃植物網搜尋"} ↗</a>
+            <button onclick="saveGuidePlantToLog('${p.id}')" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-200 text-xs font-semibold">+ 記入日誌</button>
+          </div>
+          <button onclick="closeDetailModal(); switchTab('identify'); testWithSamplePlant('${p.id}');" class="px-4 py-2 rounded-xl bg-pine-700 hover:bg-pine-600 text-white text-xs font-semibold">載入辨識工作室</button>
+        </div>
+      `;
+
+      document.getElementById("detail-modal").classList.remove("hidden");
+    }
+
+    function generateModalPhoto(plantId) {
+      const p = HK_PLANTS.find(item => item.id === plantId);
+      if (!p) return;
+      generateBotanicalPhoto(
+        p,
+        document.getElementById("modal-ref-media"),
+        document.getElementById("modal-ref-label"),
+        document.getElementById("modal-gen-btn")
+      );
+    }
+
+    function closeDetailModal() {
+      document.getElementById("detail-modal").classList.add("hidden");
+    }
+
+    function closeDetailModalOnBackdrop(e) {
+      if (e.target.id === "detail-modal") closeDetailModal();
+    }
+
+    /**
+     * =========================================================================
+     * 7. 分頁三：觀察日誌 CRUD（LocalStorage 保存）
+     * =========================================================================
+     */
+    function loadLogs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_LOG);
+        state.logs = raw ? JSON.parse(raw) : [];
+      } catch (_) {
+        state.logs = [];
+      }
+      updateLogBadges();
+    }
+
+    function persistLogs() {
+      try {
+        localStorage.setItem(STORAGE_KEY_LOG, JSON.stringify(state.logs));
+      } catch (_) {
+        showToast("瀏覽器儲存空間已滿，建議刪除部分舊紀錄。", "error");
+      }
+      updateLogBadges();
+    }
+
+    function updateLogBadges() {
+      const n = state.logs.length;
+      ["log-count-desktop", "log-count-mobile"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.textContent = n;
+          el.classList.toggle("hidden", n === 0);
+        }
+      });
+    }
+
+    function openSaveLogPanel() {
+      const drawer = document.getElementById("save-log-drawer");
+      drawer.classList.toggle("hidden");
+      if (!drawer.classList.contains("hidden")) {
+        document.getElementById("log-location-input").focus();
+      }
+    }
+
+    function confirmSaveToLog() {
+      const plant = state.currentCandidates[state.activeCandidateIdx];
+      if (!plant) return;
+
+      const location = document.getElementById("log-location-input").value.trim() || "香港郊野／公園";
+      const note = document.getElementById("log-note-input").value.trim();
+
+      // 縮圖優先存儲較小尺寸（如用戶相片太大則降解析度避免撐爆 localStorage）
+      const thumbnail = state.currentSamplePlantId
+        ? null
+        : (state.generatedRefImages[plant.scientificName] || state.currentImageDataUrl);
+
+      const entry = {
+        uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        plantId: plant.matchedLocalId || plant.id || null,
+        cnName: plant.cnName,
+        scientificName: plant.scientificName || "",
+        family: plant.family || "",
+        habit: plant.habit || "植物",
+        isNative: Boolean(plant.isNative),
+        isProtected: Boolean(plant.isProtected),
+        isToxic: Boolean(plant.isToxic),
+        location,
+        note,
+        thumbnail: thumbnail && thumbnail.length < 220000 ? thumbnail : null,
+        createdAt: new Date().toISOString()
+      };
+
+      state.logs.unshift(entry);
+      persistLogs();
+      document.getElementById("save-log-drawer").classList.add("hidden");
+      document.getElementById("log-note-input").value = "";
+      showToast(`已將「${plant.cnName}」存入觀察日誌！`, "success");
+    }
+
+    function saveGuidePlantToLog(plantId) {
+      const p = HK_PLANTS.find(item => item.id === plantId);
+      if (!p) return;
+      state.logs.unshift({
+        uid: Date.now().toString(36),
+        plantId: p.id,
+        cnName: p.cnName,
+        scientificName: p.scientificName,
+        family: p.family,
+        habit: p.habit,
+        isNative: p.isNative,
+        isProtected: p.isProtected,
+        isToxic: p.isToxic,
+        location: "圖鑑加入紀錄",
+        note: "備註待補充",
+        thumbnail: null,
+        createdAt: new Date().toISOString()
+      });
+      persistLogs();
+      showToast(`已將「${p.cnName}」加入觀察日誌！`, "success");
+    }
+
+    function renderLogView() {
+      const listEl = document.getElementById("log-list");
+      const emptyEl = document.getElementById("log-empty");
+
+      document.getElementById("stat-total").textContent = state.logs.length;
+      document.getElementById("stat-native").textContent = state.logs.filter(l => l.isNative).length;
+      document.getElementById("stat-protected").textContent = state.logs.filter(l => l.isProtected).length;
+
+      if (!state.logs.length) {
+        listEl.innerHTML = "";
+        emptyEl.classList.remove("hidden");
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      listEl.innerHTML = state.logs.map(entry => {
+        const dt = new Date(entry.createdAt);
+        const dateStr = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")} ${String(dt.getHours()).padStart(2,"0")}:${String(dt.getMinutes()).padStart(2,"0")}`;
+        return `
+          <div class="bg-white dark:bg-herbarium-card rounded-3xl border border-stone-200 dark:border-herbarium-border p-3.5 flex gap-3.5 shadow-xs">
+            <div class="w-24 h-24 rounded-2xl overflow-hidden bg-[#F2EFE8] dark:bg-[#141D19] shrink-0 border border-stone-100 dark:border-herbarium-border">
+              ${entry.thumbnail
+                ? `<img src="${entry.thumbnail}" alt="${escapeHtml(entry.cnName)}" class="w-full h-full object-cover">`
+                : renderPlantSVG(entry.plantId, "w-full h-full")}
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col justify-between">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div class="truncate">
+                    <h4 class="font-serif text-base font-bold text-stone-900 dark:text-stone-100 truncate">${escapeHtml(entry.cnName)}</h4>
+                    <p class="font-latin italic text-xs text-pine-700 dark:text-pine-300 truncate">${escapeHtml(entry.scientificName)}</p>
+                  </div>
+                  <button onclick="requestDeleteLog('${entry.uid}')" title="刪除此筆紀錄" class="p-1.5 rounded-lg text-stone-400 hover:text-terracotta hover:bg-red-50 dark:hover:bg-red-950/30 transition shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  </button>
+                </div>
+                <div class="flex flex-wrap gap-1 mt-1">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">${escapeHtml(entry.habit)}</span>
+                  ${entry.isProtected ? `<span class="px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-900 font-semibold">受保護</span>` : ""}
+                  ${entry.isToxic ? `<span class="px-2 py-0.5 rounded-full text-[10px] bg-red-100 text-red-900 font-semibold">有毒</span>` : ""}
+                </div>
+                ${entry.note ? `<p class="text-xs text-stone-600 dark:text-stone-300 mt-1 line-clamp-1">${escapeHtml(entry.note)}</p>` : ""}
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-stone-400 mt-1.5">
+                <span class="truncate">📍 ${escapeHtml(entry.location)}</span>
+                <span class="shrink-0 ml-2">${dateStr}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function requestDeleteLog(uid) {
+      openConfirmModal(
+        "刪除觀察紀錄",
+        "確定要移除這筆香港植物觀察紀錄嗎？此動作無法復原。",
+        () => {
+          state.logs = state.logs.filter(l => l.uid !== uid);
+          persistLogs();
+          renderLogView();
+          showToast("已刪除紀錄", "info");
+        }
+      );
+    }
+
+    function requestClearLogs() {
+      if (!state.logs.length) {
+        showToast("目前沒有任何觀察紀錄可清空。", "info");
+        return;
+      }
+      openConfirmModal(
+        "清空所有日誌",
+        `確定要刪除全部 ${state.logs.length} 筆觀察紀錄嗎？建議先按「匯出 JSON」備份。`,
+        () => {
+          state.logs = [];
+          persistLogs();
+          renderLogView();
+          showToast("已清空觀察日誌", "info");
+        }
+      );
+    }
+
+    function exportLogJSON() {
+      if (!state.logs.length) {
+        showToast("目前沒有觀察紀錄可供匯出。", "info");
+        return;
+      }
+      const blob = new Blob([JSON.stringify(state.logs, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `hk-flora-log-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("已匯出觀察日誌 JSON 檔案", "success");
+    }
+
+    /**
+     * =========================================================================
+     * 8. 通用 UI、分頁切換、主題及通知工具
+     * =========================================================================
+     */
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ["identify", "guide", "log"].forEach(name => {
+        document.getElementById(`view-${name}`).classList.toggle("hidden", name !== tabName);
+      });
+
+      // 桌面導航按鈕樣式
+      document.querySelectorAll(".nav-tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = `nav-tab-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2 ${
+          active
+            ? "bg-white dark:bg-[#23322C] text-pine-800 dark:text-pine-100 shadow-xs"
+            : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
+        }`;
+      });
+
+      // 手機底部導航樣式
+      document.querySelectorAll(".nav-tab-mobile").forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = `nav-tab-mobile relative flex flex-col items-center py-1.5 rounded-xl text-xs font-medium gap-1 transition ${
+          active ? "text-pine-700 dark:text-pine-300 font-semibold" : "text-stone-500 dark:text-stone-400"
+        }`;
+      });
+
+      if (tabName === "guide") renderGuideGrid();
+      if (tabName === "log") renderLogView();
+      if (tabName !== "identify") stopCamera();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function toggleHintsPanel() {
+      const panel = document.getElementById("hints-panel");
+      const chevron = document.getElementById("hints-chevron");
+      const isHidden = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !isHidden);
+      chevron.style.transform = isHidden ? "rotate(180deg)" : "rotate(0deg)";
+    }
+
+    function initQuickSamples() {
+      const sampleIds = [
+        "bauhinia-blakeana",
+        "enkianthus-quinqueflorus",
+        "polyspora-axillaris",
+        "heptapleurum-heptaphyllum",
+        "wikstroemia-indica",
+        "dicranopteris-pedata"
+      ];
+      const grid = document.getElementById("quick-samples-grid");
+      grid.innerHTML = sampleIds.map(id => {
+        const p = HK_PLANTS.find(item => item.id === id);
+        return `
+          <button onclick="testWithSamplePlant('${p.id}')" class="rounded-2xl overflow-hidden border border-stone-200 dark:border-herbarium-border bg-linen dark:bg-[#131C18] hover:border-pine-600/60 hover:shadow-sm transition text-left group">
+            <div class="aspect-[4/3] w-full overflow-hidden bg-[#F2EFE8] dark:bg-[#141D19]">
+              ${renderPlantSVG(p.id, "w-full h-full group-hover:scale-105 transition-transform duration-300")}
+            </div>
+            <div class="px-2 py-1.5 text-center">
+              <p class="text-[11px] font-semibold text-stone-800 dark:text-stone-100 truncate">${escapeHtml(p.cnName)}</p>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function initDragAndDrop() {
+      const dz = document.getElementById("dropzone");
+      ["dragenter", "dragover"].forEach(ev => {
+        dz.addEventListener(ev, e => {
+          e.preventDefault();
+          dz.classList.add("ring-4", "ring-pine-500/40");
+        });
+      });
+      ["dragleave", "drop"].forEach(ev => {
+        dz.addEventListener(ev, e => {
+          e.preventDefault();
+          dz.classList.remove("ring-4", "ring-pine-500/40");
+        });
+      });
+      dz.addEventListener("drop", e => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) processUploadedFile(file);
+      });
+    }
+
+    function initTheme() {
+      let saved = null;
+      try { saved = localStorage.getItem(STORAGE_KEY_THEME); } catch (_) {}
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const isDark = saved ? saved === "dark" : prefersDark;
+      document.documentElement.classList.toggle("dark", isDark);
+    }
+
+    function toggleTheme() {
+      const nowDark = document.documentElement.classList.toggle("dark");
+      try { localStorage.setItem(STORAGE_KEY_THEME, nowDark ? "dark" : "light"); } catch (_) {}
+    }
+
+    function openAboutModal() {
+      document.getElementById("about-modal").classList.remove("hidden");
+    }
+
+    function closeAboutModal() {
+      document.getElementById("about-modal").classList.add("hidden");
+    }
+
+    /**
+     * GitHub Pages 專用：Gemini API Key 與模型設定介面控制
+     */
+    function updateApiStatusUI() {
+      const hasKey = Boolean(getActiveApiKey());
+      const dot = document.getElementById("api-status-dot");
+      const label = document.getElementById("api-status-label");
+      const banner = document.getElementById("api-key-banner");
+      const clearBtn = document.getElementById("clear-key-btn");
+
+      if (dot) {
+        dot.className = `w-2 h-2 rounded-full shrink-0 ${hasKey ? "bg-emerald-500" : "bg-amber-500"}`;
+      }
+      if (label) {
+        label.textContent = hasKey ? "已設金鑰" : "未設金鑰";
+      }
+      if (banner) {
+        banner.classList.toggle("hidden", hasKey);
+      }
+      if (clearBtn) {
+        clearBtn.classList.toggle("hidden", !hasKey);
+      }
+    }
+
+    function showSettingsFeedback(message, type = "info") {
+      const box = document.getElementById("settings-feedback");
+      const styles = {
+        success: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800",
+        error: "bg-red-50 dark:bg-red-950/40 text-terracotta dark:text-red-200 border border-red-200 dark:border-red-800",
+        info: "bg-amber-50 dark:bg-amber-950/35 text-amber-900 dark:text-amber-100 border border-amber-200 dark:border-amber-800"
+      };
+      box.className = `p-3 rounded-2xl text-xs leading-relaxed ${styles[type] || styles.info}`;
+      box.textContent = message;
+      box.classList.remove("hidden");
+    }
+
+    function openSettingsModal(initialMessage = "", messageType = "info") {
+      const keyInput = document.getElementById("api-key-input");
+      const { textModel, imageModel } = getModelConfig();
+      keyInput.value = getActiveApiKey();
+      keyInput.type = "password";
+      document.getElementById("eye-icon-open").classList.remove("hidden");
+      document.getElementById("eye-icon-closed").classList.add("hidden");
+      document.getElementById("model-text-input").value = textModel;
+      document.getElementById("model-image-input").value = imageModel;
+
+      const feedback = document.getElementById("settings-feedback");
+      if (initialMessage) {
+        showSettingsFeedback(initialMessage, messageType);
+      } else {
+        feedback.classList.add("hidden");
+      }
+
+      document.getElementById("settings-modal").classList.remove("hidden");
+      setTimeout(() => keyInput.focus(), 80);
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("settings-modal").classList.add("hidden");
+    }
+
+    function toggleApiKeyVisibility() {
+      const input = document.getElementById("api-key-input");
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      document.getElementById("eye-icon-open").classList.toggle("hidden", show);
+      document.getElementById("eye-icon-closed").classList.toggle("hidden", !show);
+    }
+
+    function toggleAdvancedModelPanel() {
+      const panel = document.getElementById("adv-model-panel");
+      const chevron = document.getElementById("adv-model-chevron");
+      const isHidden = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !isHidden);
+      chevron.style.transform = isHidden ? "rotate(180deg)" : "rotate(0deg)";
+    }
+
+    function persistModelInputs() {
+      const textModel = (document.getElementById("model-text-input").value || "").trim() || DEFAULT_TEXT_MODEL;
+      const imageModel = (document.getElementById("model-image-input").value || "").trim() || DEFAULT_IMAGE_MODEL;
+      try {
+        localStorage.setItem(STORAGE_KEY_MODELS, JSON.stringify({ textModel, imageModel }));
+      } catch (_) {}
+      return { textModel, imageModel };
+    }
+
+    function resetDefaultModels() {
+      document.getElementById("model-text-input").value = DEFAULT_TEXT_MODEL;
+      document.getElementById("model-image-input").value = DEFAULT_IMAGE_MODEL;
+      persistModelInputs();
+      showSettingsFeedback("已重設為預設模型名稱。", "info");
+    }
+
+    function saveApiKeyDirect() {
+      const key = (document.getElementById("api-key-input").value || "").trim();
+      if (!key) {
+        showSettingsFeedback("請先貼上有效的 Gemini API Key。", "error");
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_API, key);
+        persistModelInputs();
+        updateApiStatusUI();
+        showSettingsFeedback("已將金鑰與設定儲存於目前瀏覽器（未進行連線測試）。", "success");
+        showToast("API Key 已儲存！", "success");
+      } catch (_) {
+        showSettingsFeedback("瀏覽器不允許寫入 localStorage（請檢查是否開啟了嚴格隱私模式）。", "error");
+      }
+    }
+
+    async function saveAndTestApiKey() {
+      const key = (document.getElementById("api-key-input").value || "").trim();
+      if (!key) {
+        showSettingsFeedback("請先貼上有效的 Gemini API Key。", "error");
+        return;
+      }
+      const btn = document.getElementById("test-save-key-btn");
+      btn.disabled = true;
+      btn.textContent = "測試連線中⋯";
+      showSettingsFeedback("正在向 Google Gemini 伺服器驗證金鑰有效性與網址權限⋯", "info");
+
+      try {
+        const textModel = (document.getElementById("model-text-input").value || "").trim() || DEFAULT_TEXT_MODEL;
+        await testApiKeyConnection(key, textModel);
+        localStorage.setItem(STORAGE_KEY_API, key);
+        persistModelInputs();
+        updateApiStatusUI();
+        showSettingsFeedback("✅ 連線成功！金鑰有效，已安全保存於此瀏覽器。你可以立即開始拍照辨認植物。", "success");
+        showToast("Gemini API Key 驗證成功並已儲存！", "success");
+        setTimeout(() => closeSettingsModal(), 950);
+      } catch (err) {
+        showSettingsFeedback(`❌ 驗證失敗：${translateApiError(err)}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "測試連線並儲存";
+      }
+    }
+
+    function clearSavedApiKey() {
+      openConfirmModal(
+        "清除已儲存金鑰",
+        "確定要從這部裝置的瀏覽器移除已儲存的 Gemini API Key 嗎？移除後仍可離線瀏覽圖鑑與測試標本。",
+        () => {
+          try { localStorage.removeItem(STORAGE_KEY_API); } catch (_) {}
+          document.getElementById("api-key-input").value = "";
+          updateApiStatusUI();
+          showSettingsFeedback("已移除本機儲存的金鑰。", "info");
+          showToast("已清除本機 API Key", "info");
+        }
+      );
+    }
+
+    function openConfirmModal(title, message, onAccept) {
+      document.getElementById("confirm-title").textContent = title;
+      document.getElementById("confirm-message").textContent = message;
+      state.pendingConfirmCallback = onAccept;
+      document.getElementById("confirm-modal").classList.remove("hidden");
+    }
+
+    function closeConfirmModal() {
+      document.getElementById("confirm-modal").classList.add("hidden");
+      state.pendingConfirmCallback = null;
+    }
+
+    document.getElementById("confirm-accept-btn").addEventListener("click", () => {
+      if (typeof state.pendingConfirmCallback === "function") {
+        state.pendingConfirmCallback();
+      }
+      closeConfirmModal();
+    });
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-pine-800 text-white border-pine-600",
+        error: "bg-terracotta text-white border-red-400",
+        info: "bg-stone-800 text-white border-stone-600"
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-lg text-xs font-medium animate-fade-up ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.transition = "opacity 0.3s ease, transform 0.3s ease";
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(-6px)";
+        setTimeout(() => toast.remove(), 320);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    /**
+     * 頁面載入完成初始化
+     */
+    window.onload = function () {
+      try {
+        initTheme();
+        updateApiStatusUI();
+        loadLogs();
+        initQuickSamples();
+        initGuideFilters();
+        initDragAndDrop();
+        switchTab("identify");
+        document.addEventListener("keydown", e => {
+          if (e.key === "Escape") {
+            closeSettingsModal();
+            closeDetailModal();
+            closeAboutModal();
+            closeConfirmModal();
+          }
+        });
+      } catch (err) {
+        console.error("初始化錯誤：", err);
+      }
+    };
+  </script>
+</body>
+</html>
